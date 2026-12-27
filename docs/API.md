@@ -16,9 +16,7 @@ students can't sign in to the admin app.
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/api/auth/password` | `{ app, email, password }` | `{ token }` |
-| POST | `/api/auth/link` | `{ app, email, eventId? }` | `{ link }`: a one-time link for the page to show. Nothing is emailed. It works for 15 minutes. |
-| POST | `/api/auth/link/open` | `{ token }` (from the link) | `{ token, existing }`. For a student without an account, this makes one. |
-| POST | `/api/admin/auth/volunteer-login` | `{ eventCode, pin }` | `{ token }` |
+| POST | `/api/auth/register` | `{ email, password, eventId }` | `201 { token }`. Makes a student account. An imported student who has no password yet makes one here. |
 | GET | `/api/auth/me` | | `{ uid, name, email, role, eventId }` |
 | POST | `/api/auth/logout` | | `204` |
 
@@ -35,12 +33,10 @@ reject accounts from other events.
 
 | Error | When |
 |---|---|
-| 401 `BAD_LOGIN` | Wrong email, password, event code or PIN |
-| 401 `BAD_LINK` | The link was used already, or has expired |
+| 401 `BAD_LOGIN` | Wrong email or password |
 | 403 `STAFF_ACCOUNT`, `STUDENT_ACCOUNT` | Wrong app for this account |
 | 403 `DISABLED` | An organizer turned the account off |
-| 404 `NO_ACCOUNT` | No staff account has this email |
-| 409 `USE_PASSWORD` | The account has a password, so it can't use a link |
+| 409 `ACCOUNT_EXISTS` | Someone registers with an email that already has a password |
 
 ## Errors
 
@@ -51,7 +47,7 @@ reject accounts from other events.
 | Status | `error` | When |
 |---|---|---|
 | 400 | `VALIDATION`, `BAD_REQUEST`, `BAD_JSON` | Bad input (`details` has per-field messages for `VALIDATION`) |
-| 401 | `UNAUTHENTICATED`, `BAD_LOGIN`, `BAD_LINK` | Not signed in, or a wrong password, PIN or link |
+| 401 | `UNAUTHENTICATED`, `BAD_LOGIN` | Not signed in, or a wrong email or password |
 | 403 | `FORBIDDEN` | Wrong role or wrong event |
 | 404 | `NOT_FOUND` | |
 | 409 | `CONFLICT` | State doesn't allow it (team locked, room full, already merged, …) |
@@ -84,17 +80,17 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 
 | Method | Path | Who | Body / notes |
 |---|---|---|---|
-| POST | `/` | O | `{ email, name, role, eventId? }`. Organizers create volunteer/mentor/judge in their own event; only SA creates organizers. |
-| GET | `/` | O | `{ items: [{ uid, name, email, role, eventId, disabled, hasPin }] }` |
+| POST | `/` | O | `{ email, name, password, role, eventId? }`. Organizers create volunteer/mentor/judge in their own event; only SA creates organizers. |
+| GET | `/` | O | `{ items: [{ uid, name, email, role, eventId, disabled }] }` |
 | PATCH | `/:uid/role` | O | `{ role, reason }`. Applies at once. |
 | POST | `/:uid/disable` | O | `{ disabled, reason }`. Signs the person out everywhere. |
-| POST | `/:uid/pin` | O | Volunteers only. Returns `{ pin }` once; show it, it can't be read again (issue a new one instead). |
+| PUT | `/:uid/password` | O | `{ password }` (at least 8 characters). Signs the person out everywhere. Only SA for an organizer. |
 
 ### Events (D6) — `/api/admin/events`
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/` | SA | `EventBody`. Also creates `stats/live`. `code` is what volunteers type at login. |
+| POST | `/` | SA | `EventBody`. Also creates `stats/live`. The student app finds its event by `code`. |
 | GET | `/` | any | SA: all events; others: their own. |
 | GET | `/:eventId` | any in event | |
 | PATCH | `/:eventId` | O | Any subset of `EventBody` (not `code`). |
@@ -113,6 +109,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 |---|---|---|---|
 | GET | `participants` | O, V | Filters: `name` (any part of it), `status`, `college`, `track`, `teamId`. |
 | GET | `participants/:uid` | O, V | Adds `profile` (email **masked for volunteers**) and `audit` (organizers only). |
+| PUT | `participants/:uid/password` | O | `{ password }` (at least 8 characters). Signs the student out everywhere. |
 | POST | `registrations/import` | O | `{ csv }`. Columns: `name,email,college,year,city,skills,githubUsername,track,teamName` (skills split by `;` or `\|`). Returns `{ created, teamsCreated, errors: [{ row, message }], duplicatesFound }`. |
 | POST | `duplicates/detect` | O | Re-runs detection. |
 | GET | `duplicates?status=open` | O | `{ uidA, uidB, matchType: email\|fuzzy, score, status }` |

@@ -11,9 +11,7 @@ test("the demo student signs in with a password and every page loads without err
     if (r.url().includes("/api/") && r.status() >= 500) problems.push(`${r.status()} ${new URL(r.url()).pathname}`);
   });
   await page.goto(`${APP}/login`);
-  await page.getByLabel("Email").fill("participant@aura.test");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Password").fill("aura-dev-123");
+  await page.getByRole("button", { name: /Test login/ }).click();
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`${APP}/`);
   for (const path of PAGES) {
@@ -23,11 +21,11 @@ test("the demo student signs in with a password and every page loads without err
   expect(problems).toEqual([]);
 });
 
-test("a new student opens the link on screen and registers", async ({ page }) => {
+test("a new student makes an account and registers", async ({ page }) => {
   await page.goto(`${APP}/signup`);
   await page.getByLabel("Email").fill(`new.${Date.now()}@student.test`);
+  await page.getByLabel("Password").fill("student-password");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("link", { name: "Open the sign-in link" }).click();
   await expect(page).toHaveURL(`${APP}/onboarding`);
   await page.getByLabel("Full name").fill("Browser Test");
   await page.getByLabel("College").fill("SAKEC");

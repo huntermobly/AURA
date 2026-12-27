@@ -31,7 +31,7 @@ export function normalizeEmail(email: string): string {
 }
 
 /** Keyed SHA-256 for lookups. Same input always gives the same hash. */
-export function lookupHash(value: string): string {
+function lookupHash(value: string): string {
   return createHmac("sha256", localKeys().hashKey).update(value).digest("hex");
 }
 
@@ -41,7 +41,7 @@ export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-/** High-entropy URL-safe token (sign-in links and sessions). */
+/** High-entropy URL-safe token, e.g. for sessions. */
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");
 }

@@ -20,7 +20,7 @@ import { registrationsRouter } from "./admin/registrations/routes.js";
 import { replacementRouter } from "./admin/replacement/routes.js";
 import { rewardsRouter } from "./admin/rewards/routes.js";
 import { scheduleRouter } from "./admin/schedule/routes.js";
-import { staffRouter, volunteerLoginRouter } from "./admin/staff/routes.js";
+import { staffRouter } from "./admin/staff/routes.js";
 import { statsRouter } from "./admin/stats/routes.js";
 import { submissionsRouter } from "./admin/submissions/routes.js";
 import { teamsRouter } from "./admin/teams/routes.js";
@@ -55,7 +55,6 @@ export function createApp() {
 
   // ---------- admin ----------
   const admin = Router();
-  admin.use("/auth", volunteerLoginRouter);
   admin.use(requireAuth);
   admin.use("/staff", staffRouter);
   admin.use("/events", eventsRouter);

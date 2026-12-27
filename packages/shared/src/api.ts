@@ -13,7 +13,7 @@ import {
   StaffRole,
   TaskStatus,
 } from "./enums.js";
-import { isLocalUploadUrl } from "./local.js";
+import { isLocalUploadUrl, PASSWORD_MIN } from "./local.js";
 import { EligibilityRules, RubricCriterion } from "./schemas.js";
 
 // Request bodies and queries for /api/admin/* (plan 4.6). Dates are ISO strings
@@ -34,9 +34,11 @@ export const PageQuery = z.object({
 export const SignInApp = z.enum(["admin", "participant"]);
 export type SignInApp = z.infer<typeof SignInApp>;
 export const PasswordLoginBody = z.object({ app: SignInApp, email: z.email(), password: z.string().min(1).max(200) });
-/** `eventId`: the event a new student registers for. */
-export const LinkRequestBody = z.object({ app: SignInApp, email: z.email(), eventId: z.string().optional() });
-export const LinkOpenBody = z.object({ token: z.string().min(20).max(100) });
+const NewPassword = z.string().min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters`).max(200);
+/** A student makes an account. `eventId`: the event they register for. */
+export const RegisterBody = z.object({ email: z.email(), password: NewPassword, eventId: z.string() });
+/** An organizer sets someone's password. */
+export const SetPasswordBody = z.object({ password: NewPassword });
 /** GET /api/auth/me */
 export interface Me {
   uid: string;
@@ -51,6 +53,7 @@ export interface Me {
 export const CreateStaffBody = z.object({
   email: z.email(),
   name: z.string().trim().min(1),
+  password: NewPassword,
   role: StaffRole,
   /** Required unless the caller is an organizer (then it's their own event). */
   eventId: z.string().optional(),
@@ -59,12 +62,6 @@ export type CreateStaffBody = z.infer<typeof CreateStaffBody>;
 
 export const ChangeRoleBody = z.object({ role: StaffRole, reason });
 export const DisableStaffBody = z.object({ disabled: z.boolean().default(true), reason });
-
-export const VolunteerLoginBody = z.object({
-  eventCode: z.string().trim().min(1),
-  pin: z.string().regex(/^\d{6}$/, "PIN is 6 digits"),
-});
-export type VolunteerLoginBody = z.infer<typeof VolunteerLoginBody>;
 
 // ---------- D6 events ----------
 

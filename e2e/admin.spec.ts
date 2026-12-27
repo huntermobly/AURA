@@ -106,12 +106,8 @@ test("organizer flows: rubric weights, announcement preview, judge scoring view"
   expect(problems).toEqual([]);
 });
 
-test("a volunteer signs in with a PIN, checks someone in by name and gives them a meal", async ({ page }) => {
-  await page.goto("/");
-  await page.getByText("Volunteer login").click();
-  await page.getByLabel("Event code").fill("HACK26");
-  await page.getByLabel("6-digit PIN").fill("100001");
-  await page.getByRole("button", { name: "Sign in as a volunteer" }).click();
+test("a volunteer signs in, checks someone in by name and gives them a meal", async ({ page }) => {
+  await signIn(page, "volunteer1@aura.test");
   await expect(page).toHaveURL(/\/checkin$/);
   await page.getByLabel("Participant name").fill("an");
   const row = page.locator(".person-search tbody tr", { has: page.getByRole("button", { name: "Check in" }) }).first();

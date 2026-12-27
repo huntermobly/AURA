@@ -35,16 +35,22 @@ All of them accept connections from this computer only.
 
 ### Signing in
 
-The demo accounts exist only in the demo data on your computer. Their password is `aura-dev-123`.
+Everyone signs in with an email address and a password. Staff use the admin app, http://localhost:5173, and students the student app, http://localhost:5174.
 
-| Who | How |
-|---|---|
-| Staff | `organizer1@aura.test`, `mentor1@aura.test`, `judge1@aura.test` or `superadmin@aura.test` with the password. `pnpm seed` prints the whole list. |
-| Volunteers | Event code `HACK26` and a 6-digit PIN, for example `100001` |
-| Demo student | `participant@aura.test` with the password |
-| A new student | Any email address. AURA sends no email, so the one-time sign-in link appears on the page. |
+These test accounts exist only in the demo data on your computer. Both sign-in pages show them too. The password of all of them is `aura-dev-123`.
 
-An account without a password can be opened by anyone at this computer, because the link is shown on screen. That includes staff added on the Staff page. The super admin can have a password: `pnpm superadmin <email> <password>`.
+| Who | App | Email |
+|---|---|---|
+| Super admin | Admin | `superadmin@aura.test` |
+| Organizer | Admin | `organizer1@aura.test` |
+| Volunteer | Admin | `volunteer1@aura.test` |
+| Mentor | Admin | `mentor1@aura.test` |
+| Judge | Admin | `judge1@aura.test` |
+| Student | Student | `participant@aura.test` |
+
+- A new student chooses **Create an account** in the student app.
+- Organizers add staff, with a first password, on the Staff page.
+- AURA sends no email. If someone forgets their password, an organizer sets a new one: on the Staff page, or by opening the student on the Participants page. An organizer's own password is set by the super admin, and the super admin's with `pnpm superadmin <email> <password>`.
 
 ### Where data is kept
 
@@ -64,7 +70,7 @@ To start again from nothing, stop `pnpm dev` and delete the whole folder. The ke
 |---|---|
 | `pnpm dev` | Server and both apps |
 | `pnpm seed [--pipeline]` | Empty the database and load demo data (`--pipeline` also finds duplicates, checks eligibility and assigns rooms) |
-| `pnpm superadmin <email> [password]` | Make an account the super admin |
+| `pnpm superadmin <email> <password>` | Make an account the super admin and set its password |
 | `pnpm test` | Unit tests |
 | `pnpm test:db` | Tests of the whole API, each with its own database in memory |
 | `pnpm test:e2e` | Browser tests of both apps (needs `pnpm seed --pipeline` and `pnpm dev` first; one-time `npx playwright install chromium`) |

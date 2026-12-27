@@ -58,8 +58,8 @@ participantRouter.get("/me", async (req, res) => {
     participant(eventId, uid).get(),
   ]);
   // Never send hashes or encrypted values; the email goes out readable for its owner.
-  const { emailEnc: _enc, emailHash: _hash, passwordHash, ...profile } = u.data() ?? {};
-  res.json({ uid, profile: { ...profile, email: req.user!.email, hasPassword: Boolean(passwordHash) }, registration: p.data() ?? null });
+  const { emailEnc: _enc, emailHash: _hash, passwordHash: _password, ...profile } = u.data() ?? {};
+  res.json({ uid, profile: { ...profile, email: req.user!.email }, registration: p.data() ?? null });
 });
 participantRouter.get("/status", async (req, res) => {
   const { eventId, uid } = mine(req);

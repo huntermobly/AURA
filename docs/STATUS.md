@@ -4,7 +4,7 @@ This page replaces the earlier checklists, which disagreed with each other. Thos
 
 ## Student app
 
-- Sign-in with a one-time link shown on screen, or with a password
+- Making an account, and signing in with an email address and a password
 - Registration with a photo, eligibility result, and a request to check it again
 - Teams: create, join by code, invite, leave, withdraw, replacements and the waitlist
 - Teammate suggestions and connections
@@ -17,7 +17,8 @@ This page replaces the earlier checklists, which disagreed with each other. Thos
 
 ## Admin app
 
-- Sign-in with a password, a one-time link, or an event code and PIN for volunteers
+- Signing in with an email address and a password, for every role
+- Organizers set the passwords of their staff and students
 - Events, staff, the student app's Event page and the venue map
 - Registrations, CSV import, duplicates, eligibility, teams, replacements and the waitlist
 - Slots, rooms and automatic room assignment
@@ -30,7 +31,7 @@ This page replaces the earlier checklists, which disagreed with each other. Thos
 
 ## Removed on purpose
 
-Firebase, phone numbers and phone sign-in, digital IDs, QR codes and the scanner, WhatsApp, email sending, AI features, cloud storage, hosting and push notifications.
+Firebase, sign-in links, volunteer PINs, phone numbers and phone sign-in, digital IDs, QR codes and the scanner, WhatsApp, email sending, AI features, cloud storage, hosting and push notifications.
 
 ## How it is tested
 
@@ -46,6 +47,7 @@ GitHub runs all of them except the browser and load tests on every push.
 ## Known limits
 
 - It runs on one computer, and only that computer can open it. Other people can't connect from their own devices.
-- The sign-in link appears on the page, so anyone at this computer can open an account that has no password.
+- An imported student has no password until they choose **Create an account**. Until then, anyone at this computer who knows the email address can do that for them.
+- Both sign-in pages show the test accounts, which only exist in the demo data.
 - Messages appear inside the apps only. Nothing is sent by email or to a phone.
 - The Hindi texts were not checked by a native speaker.

@@ -11,7 +11,7 @@ import { config } from "./config.js";
 export interface LocalKeys {
   /** 32 bytes, base64. AES-256-GCM key for emails. */
   dataEncKey: string;
-  /** HMAC key for email and PIN lookup hashes, so the hashes can't be reversed by guessing. */
+  /** HMAC key for email lookup hashes, so the hashes can't be reversed by guessing. */
   hashKey: string;
 }
 

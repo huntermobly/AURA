@@ -1,30 +1,26 @@
-import { randomInt } from "node:crypto";
 import { Router } from "express";
 import {
   ChangeRoleBody,
   COL,
   CreateStaffBody,
   DisableStaffBody,
+  SetPasswordBody,
   STAFF_ROLES,
-  VolunteerLoginBody,
   type StaffRole,
 } from "@aura/shared";
-import { FieldValue, db } from "../../core/db.js";
+import { db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { requireRole, param } from "../../core/auth.js";
-import { endAllSessions, findAccount, saveAccount, startSession } from "../../core/accounts.js";
-import { decrypt, lookupHash } from "../../core/crypto.js";
-import { col, getEvent } from "../../core/events.js";
-import { badRequest, conflict, forbidden, HttpError, notFound } from "../../core/http.js";
-import { strictLimiter } from "../../core/rateLimit.js";
+import { endAllSessions, findAccount, hashPassword, saveAccount } from "../../core/accounts.js";
+import { decrypt } from "../../core/crypto.js";
+import { getEvent } from "../../core/events.js";
+import { badRequest, conflict, forbidden, notFound } from "../../core/http.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 import { z } from "zod";
 
-// Staff and roles (plan D5). Mounted at /api/admin/staff, plus the public
-// volunteer PIN login at /api/admin/auth/volunteer-login.
+// Staff and roles (plan D5). Mounted at /api/admin/staff.
 
 export const staffRouter = Router();
-export const volunteerLoginRouter = Router();
 
 /** Super admin may act on any event; an organizer only on their own, and never on organizers. */
 function scopeFor(
@@ -48,8 +44,6 @@ async function loadStaff(uid: string) {
   return { snap, role: role as StaffRole, eventId: snap.get("eventId") as string };
 }
 
-const pinKey = (eventId: string, pin: string) => lookupHash(`pin:${eventId}:${pin}`);
-
 staffRouter.post("/", requireRole("organizer"), async (req, res) => {
   const body = parseBody(req, CreateStaffBody);
   const eventId = scopeFor(req.user!, body.role, body.eventId);
@@ -62,7 +56,8 @@ staffRouter.post("/", requireRole("organizer"), async (req, res) => {
     // Taking over an account from another event, or an organizer's, needs the right to manage it.
     scopeFor(req.user!, role, existing.get("eventId"));
   }
-  const uid = await saveAccount(body.email, { name: body.name, role: body.role, eventId, disabled: false });
+  const passwordHash = await hashPassword(body.password);
+  const uid = await saveAccount(body.email, { name: body.name, role: body.role, eventId, disabled: false, passwordHash });
   if (existing) await endAllSessions(uid);
   await writeAudit({ eventId, actor: req.user!.uid, action: "staff.create", target: uid, after: { role: body.role, eventId } });
   res.status(201).json({ uid, role: body.role, eventId, name: body.name, email: body.email });
@@ -82,7 +77,6 @@ staffRouter.get("/", requireRole("organizer"), async (req, res) => {
       role: d.get("role"),
       eventId: d.get("eventId"),
       disabled: d.get("disabled") ?? false,
-      hasPin: Boolean(d.get("pinKey")),
     })),
   });
 });
@@ -136,53 +130,17 @@ staffRouter.post("/:uid/disable", requireRole("organizer"), async (req, res) => 
   res.json({ uid, disabled: body.disabled });
 });
 
-/** Issues a new 6-digit volunteer PIN. The PIN is returned once and only its hash is stored. */
-staffRouter.post("/:uid/pin", requireRole("organizer"), async (req, res) => {
+/** Sets a new password and signs the person out everywhere. */
+staffRouter.put("/:uid/password", requireRole("organizer"), async (req, res) => {
+  const body = parseBody(req, SetPasswordBody);
   const uid = param(req, "uid");
   const staff = await loadStaff(uid);
-  if (staff.role !== "volunteer") throw badRequest("PINs are only for volunteers");
   scopeFor(req.user!, staff.role, staff.eventId);
 
-  const pins = col(staff.eventId, "volunteerPins");
-  const oldKey = staff.snap.get("pinKey") as string | undefined;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const pin = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    const key = pinKey(staff.eventId, pin);
-    try {
-      await db.runTransaction(async (tx) => {
-        const existing = await tx.get(pins.doc(key));
-        if (existing.exists) throw new Error("PIN_TAKEN");
-        tx.create(pins.doc(key), { uid, createdAt: FieldValue.serverTimestamp() });
-        if (oldKey) tx.delete(pins.doc(oldKey));
-        tx.update(staff.snap.ref, { pinKey: key });
-        await writeAudit(
-          { eventId: staff.eventId, actor: req.user!.uid, action: "staff.pin", target: uid },
-          tx,
-        );
-      });
-      res.json({ uid, pin });
-      return;
-    } catch (err) {
-      if ((err as Error).message !== "PIN_TAKEN") throw err;
-    }
-  }
-  throw new HttpError(503, "PIN_EXHAUSTED", "Could not generate a unique PIN, try again");
-});
-
-/** Public: a volunteer signs in with the event code and their PIN (plan A2). */
-volunteerLoginRouter.post("/volunteer-login", strictLimiter, async (req, res) => {
-  const body = parseBody(req, VolunteerLoginBody);
-  const fail = () => new HttpError(401, "BAD_LOGIN", "Wrong event code or PIN");
-
-  const events = await db.collection("events").where("code", "==", body.eventCode.toUpperCase()).limit(1).get();
-  const event = events.docs[0];
-  if (!event) throw fail();
-  const pinDoc = await col(event.id, "volunteerPins").doc(pinKey(event.id, body.pin)).get();
-  if (!pinDoc.exists) throw fail();
-
-  const uid = pinDoc.get("uid") as string;
-  const user = await db.collection(COL.users).doc(uid).get();
-  if (user.get("disabled") || user.get("role") !== "volunteer") throw fail();
-
-  res.json({ token: await startSession(uid) });
+  const batch = db.batch();
+  batch.update(staff.snap.ref, { passwordHash: await hashPassword(body.password) });
+  await writeAudit({ eventId: staff.eventId, actor: req.user!.uid, action: "staff.password", target: uid }, batch);
+  await batch.commit();
+  await endAllSessions(uid);
+  res.json({ uid });
 });

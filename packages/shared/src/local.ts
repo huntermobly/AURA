@@ -12,6 +12,21 @@ export const LOCAL = {
   eventCode: "HACK26",
 } as const;
 
+/** The made-up accounts that `pnpm seed` creates. Both sign-in pages show them for testing. */
+export const DEMO_LOGINS = {
+  password: "aura-dev-123",
+  student: "participant@aura.test",
+  staff: [
+    { role: "Super admin", email: "superadmin@aura.test" },
+    { role: "Organizer", email: "organizer1@aura.test" },
+    { role: "Volunteer", email: "volunteer1@aura.test" },
+    { role: "Mentor", email: "mentor1@aura.test" },
+    { role: "Judge", email: "judge1@aura.test" },
+  ],
+} as const;
+
+export const PASSWORD_MIN = 8;
+
 const MB = 1024 * 1024;
 
 /** What each kind of upload accepts. Files are stored by the local server (apps/server/data/uploads). */

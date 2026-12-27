@@ -41,8 +41,6 @@ export const EVENT_SUBCOLLECTIONS = [
   "ratings",
   "connections",
   "audit",
-  // Server-only: the row ID is a keyed hash of the volunteer's PIN (plan D5).
-  "volunteerPins",
 ] as const;
 export type EventSubcollection = (typeof EVENT_SUBCOLLECTIONS)[number];
 

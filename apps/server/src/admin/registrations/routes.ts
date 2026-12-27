@@ -7,14 +7,16 @@ import {
   EligibilityRunBody,
   ImportBody,
   ParticipantListQuery,
+  SetPasswordBody,
 } from "@aura/shared";
 import { z } from "zod";
 import { ID, db } from "../../core/db.js";
+import { endAllSessions, findAccount, hashPassword } from "../../core/accounts.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
 import { decrypt, mask } from "../../core/crypto.js";
 import { col, page } from "../../core/events.js";
-import { notFound } from "../../core/http.js";
+import { conflict, notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 import { overrideEligibility, runEligibility } from "../eligibility/engine.js";
@@ -55,7 +57,7 @@ registrationsRouter.get("/participants/:uid", requireRole("organizer", "voluntee
     const plain = decrypt(enc);
     return req.user!.role === "volunteer" ? mask(plain) : plain;
   };
-  const { emailEnc, emailHash: _e, passwordHash: _p, pinKey: _k, ...profile } = u.data() ?? {};
+  const { emailEnc, emailHash: _e, passwordHash: _p, ...profile } = u.data() ?? {};
 
   const audit =
     req.user!.role === "volunteer"
@@ -70,6 +72,25 @@ registrationsRouter.get("/participants/:uid", requireRole("organizer", "voluntee
     profile: { ...profile, email: show(emailEnc) },
     audit,
   });
+});
+
+/** Sets a student's password, e.g. when they forgot it, and signs them out everywhere. */
+registrationsRouter.put("/participants/:uid/password", requireRole("organizer"), async (req, res) => {
+  const eventId = eventIdOf(req);
+  const uid = param(req, "uid");
+  const body = parseBody(req, SetPasswordBody);
+  const [p, u] = await Promise.all([col(eventId, "participants").doc(uid).get(), db.collection(COL.users).doc(uid).get()]);
+  if (!p.exists || u.get("role") !== "participant") throw notFound("Participant");
+  // Of two registrations with the same email, only one can be signed in to.
+  const account = u.get("emailEnc") ? await findAccount(decrypt(u.get("emailEnc"))) : null;
+  if (account?.id !== uid) throw conflict("This registration has no sign-in of its own. Look for another one with the same email.");
+
+  const batch = db.batch();
+  batch.update(u.ref, { passwordHash: await hashPassword(body.password) });
+  await writeAudit({ eventId, actor: req.user!.uid, action: "participant.password", target: uid }, batch);
+  await batch.commit();
+  await endAllSessions(uid);
+  res.json({ uid });
 });
 
 registrationsRouter.post("/registrations/import", requireRole("organizer"), async (req, res) => {

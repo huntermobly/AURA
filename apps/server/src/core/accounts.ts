@@ -92,11 +92,9 @@ export async function endAllSessions(uid: string) {
   await batch.commit();
 }
 
-/** Clears sessions and sign-in links that have run out. */
+/** Clears sessions that have run out. */
 export async function removeExpired(now = Timestamp.now()) {
   const batch = db.batch();
-  for (const name of ["sessions", "loginLinks"]) {
-    for (const d of (await db.collection(name).where("expiresAt", "<", now).get()).docs) batch.delete(d.ref);
-  }
+  for (const s of (await sessions().where("expiresAt", "<", now).get()).docs) batch.delete(s.ref);
   await batch.commit();
 }

@@ -17,11 +17,10 @@ sqlite3 -readonly apps/server/data/aura.db "SELECT id, name, status FROM partici
 
 | Table | ID | Notes |
 |---|---|---|
-| `events` | generated | `code` (volunteer sign-in), dates, team limits, `deadlines`, `rounds`, `meals`, `content` (what the student app's Event page shows). |
-| `users` | generated | Staff and students. Emails are encrypted (`emailEnc`), with a keyed hash (`emailHash`) to look them up. `passwordHash` is salted scrypt, and empty for people who use a link. `pinKey` is for volunteers, `mentorTracks` for mentors. |
+| `events` | generated | `code` (the student app finds its event by it), dates, team limits, `deadlines`, `rounds`, `meals`, `content` (what the student app's Event page shows). |
+| `users` | generated | Staff and students. Emails are encrypted (`emailEnc`), with a keyed hash (`emailHash`) to look them up. `passwordHash` is salted scrypt, and empty for an imported student who hasn't made a password yet. `mentorTracks` is for mentors. |
 | `uniqueKeys` | `email_<hash>` | One account per email. Written in the same transaction as the user. |
 | `sessions` | SHA-256 of the token | Signed-in browsers, 30 days. The token itself is never stored. |
-| `loginLinks` | SHA-256 of the token | One-time sign-in links, 15 minutes. Deleted when opened. |
 | `outbox` | `<dedupeKey>_<uid>` | Messages: `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`, and `text` once sent. The fixed ID means nobody gets the same message twice. |
 | `templates` | template name | Message texts with `{{var}}` placeholders. Defaults: `core/templates.ts`. |
 | `certificates` | 12-character code | Checked at `/api/public/certificates/:id`. |
@@ -40,7 +39,6 @@ Their key is `(event_id, id)`. Deleting an event deletes all its rows.
 | `replacements` | generated | `candidates`, `currentCandidate`, `inviteExpiresAt`, `passed`, `acceptedUid`. |
 | `slots`, `rooms` | generated | `booked` and `occupied` are changed in the same transaction as the person. |
 | `checkins` | generated | Who checked in, by which volunteer, and `undoneAt`/`undoReason`. |
-| `volunteerPins` | keyed hash of the PIN | Volunteer sign-in. |
 | `stats` | `live` | The dashboard's numbers. |
 | `schedule` | generated | `audience{type,ids}`. |
 | `problems` | generated | Students see one when it is `released`. |

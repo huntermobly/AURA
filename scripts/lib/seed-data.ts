@@ -1,8 +1,8 @@
 import { COL, DOC, eventPath } from "@aura/shared";
 import { FieldValue, Timestamp, db, type DocumentReference, type WriteBatch } from "../../apps/server/src/core/db.js";
 import { emailFields, hashPassword } from "../../apps/server/src/core/accounts.js";
-import { hashEmail, lookupHash } from "../../apps/server/src/core/crypto.js";
-import { LOCAL } from "@aura/shared/local";
+import { hashEmail } from "../../apps/server/src/core/crypto.js";
+import { DEMO_LOGINS, LOCAL } from "@aura/shared/local";
 import { stats } from "../../apps/server/src/core/stats.js";
 import { clearUploads, storeFile } from "../../apps/server/src/core/uploads.js";
 import { avatarSvg, deckPdf } from "./demo-files.js";
@@ -18,8 +18,8 @@ import { seedExtras } from "./seed-extras.js";
 export const SEED_EVENT_CODE = LOCAL.eventCode;
 export const SUPERADMIN_EMAIL = "superadmin@aura.test";
 
-export const DEMO_STUDENT_EMAIL = "participant@aura.test";
-const PASSWORD = "aura-dev-123";
+export const DEMO_STUDENT_EMAIL = DEMO_LOGINS.student;
+const PASSWORD = DEMO_LOGINS.password;
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number) {
@@ -177,7 +177,7 @@ export interface SeedSummary {
   teams: number;
   plantedDuplicates: { kind: string; uids: [string, string] }[];
   ineligible: { uid: string; why: string }[];
-  staff: { role: string; email: string; uid: string; pin?: string }[];
+  staff: { role: string; email: string; uid: string }[];
   password: string;
   /** The judge who scores 3 points lower than everyone else (D24 outlier). */
   harshJudge: string;
@@ -288,10 +288,10 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
 
   // ---------- staff ----------
   const staff: SeedSummary["staff"] = [];
-  const add = (role: string, i: number, extra: Record<string, unknown> = {}) => {
+  const add = (role: string, i: number) => {
     const email = `${role}${i}@aura.test`;
     const uid = db.collection(COL.users).doc().id;
-    account(w, uid, email, { name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i}`, role, eventId, passwordHash, disabled: false, ...extra });
+    account(w, uid, email, { name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i}`, role, eventId, passwordHash, disabled: false });
     staff.push({ role, email, uid });
     return uid;
   };
@@ -303,16 +303,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   for (let i = 1; i <= 5; i++) mentors.push(add("mentor", i));
   const judges = [];
   for (let i = 1; i <= 5; i++) judges.push(add("judge", i));
-  for (let i = 1; i <= 10; i++) {
-    const pin = String(100000 + i); // 100001 … 100010 (dev only)
-    const key = lookupHash(`pin:${eventId}:${pin}`);
-    const uid = add("volunteer", i, { pinKey: key });
-    w.set(db.collection(eventPath(eventId, "volunteerPins")).doc(key), {
-      uid,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    staff[staff.length - 1]!.pin = pin;
-  }
+  for (let i = 1; i <= 10; i++) add("volunteer", i);
 
   // ---------- participants ----------
   // 180 in 50 teams (30 of 4, 20 of 3) + 20 solo; some planted problems.

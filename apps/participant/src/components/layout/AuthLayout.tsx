@@ -6,7 +6,7 @@ import { useConfig } from '../../config'
 import { tr } from '../../i18n/strings'
 
 const points = [
-  { icon: KeyRound, text: tr("Sign in with your email, no password needed") },
+  { icon: KeyRound, text: tr("Sign in with your email and password") },
   { icon: UsersRound, text: tr("Find teammates with matching skills") },
   { icon: Route, text: tr("Travel together and book your arrival slot") },
   { icon: CalendarDays, text: tr("Your schedule, room, mentors and results in one place") },

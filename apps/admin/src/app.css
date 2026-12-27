@@ -38,7 +38,6 @@
 .alert-list { display: grid; gap: 6px; margin-bottom: 12px; }
 .block { display: block; }
 .json, .readme { white-space: pre-wrap; background: var(--soft); border-radius: 12px; padding: 10px; font: 12px var(--mono); max-height: 320px; overflow: auto; }
-.big-code { font: 700 44px var(--mono); letter-spacing: 0.2em; text-align: center; margin: 14px 0; }
 
 /* ---------- forms ---------- */
 .field { display: grid; align-content: start; gap: 6px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
@@ -207,5 +206,3 @@ button.full { width: 100%; }
   .form-grid { grid-template-columns: 1fr; }
   .review { grid-column: span 1; }
 }
-
-.dev-link { display: block; text-align: center; text-decoration: none; margin-top: 8px; }

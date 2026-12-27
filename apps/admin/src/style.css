@@ -279,19 +279,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-500); wi
 .login-box > .brand { margin-bottom: 40px; padding: 0; }
 .login-box h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; }
 .muted { font-size: 15px; color: var(--muted); }
-.or { display: flex; align-items: center; gap: 10px; margin: 20px 0; color: var(--faint); font-size: 12px; font-weight: 600; }
-.or span { flex: 1; height: 1px; background: var(--line); }
 .login-box form { display: grid; gap: 12px; }
 .full { width: 100%; padding: 12px; margin-top: 4px; }
-.login-box details { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
-.login-box details summary { cursor: pointer; font-weight: 600; }
-.login-box details form { margin-top: 12px; }
 .login-foot { display: block; text-align: center; margin-top: 32px; color: var(--faint); font-size: 13px; }
 .login-box input { padding: 12px 14px; }
-.pin-card { padding: 16px; background: var(--brand-50); border-radius: 18px; color: var(--ink-2); font-size: 13px; }
-.pin-card strong { font: 700 22px var(--mono); margin: 0 14px; }
-.pin-card button { color: inherit; }
-
+.test-logins { display: grid; gap: 6px; margin-top: 24px; padding: 16px; background: var(--brand-50); border-radius: 18px; color: var(--ink-2); font-size: 13px; }
+.test-logins p { margin: 0 0 4px; }
+.test-logins code { font: 700 13px var(--mono); }
+.test-logins button { display: flex; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: inherit; font-size: 13px; text-align: left; }
+.test-logins button span { width: 86px; font-weight: 700; }
 
 /* ---------- @aura/ui primitives ---------- */
 .ui-button, .ui-input { font: inherit; border-radius: 14px; padding: 10px 14px; }

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, StatusPill } from "@aura/ui";
+import { PASSWORD_MIN } from "@aura/shared/local";
 import { useEvent } from "../lib/event";
-import { errorMessage } from "../lib/hooks";
+import { errorMessage, useAction } from "../lib/hooks";
 import { fromLocalInput, label, toLocalInput } from "../lib/format";
 
 // Building blocks shared by the admin screens. Styles come from style.css (Aman's
@@ -195,6 +196,34 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
     <Modal title={title} onClose={onClose}>
       <div className="dialog-body">{children}</div>
     </Modal>
+  );
+}
+
+/** Sets someone's password. It stays readable here, because the organizer has to tell them what it is. */
+export function PasswordDialog({ name, path, onClose }: { name: string; path: string; onClose: () => void }) {
+  const { run, busy } = useAction();
+  const [password, setPassword] = useState("");
+  return (
+    <Dialog title={`Set a password for ${name}`} onClose={onClose}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run("PUT", path, { password }, "Password saved")) onClose();
+        }}
+      >
+        <Field label="New password" hint={`At least ${PASSWORD_MIN} characters. They are signed out everywhere. No email is sent, so tell them the password yourself.`}>
+          <input value={password} onChange={(e) => setPassword(e.target.value)} minLength={PASSWORD_MIN} autoComplete="off" autoFocus required />
+        </Field>
+        <div className="dialog-actions">
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy}>
+            Save password
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

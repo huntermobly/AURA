@@ -9,8 +9,8 @@ import { ensureDefaultTemplates } from "../../src/core/templates.js";
 import { claimMessage, deliverQueued, recoverStaleLocks } from "../../src/messages/delivery.js";
 import { api, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// What replaced the online services: sign-in links shown on screen, messages
-// delivered inside the app, and files kept on this computer.
+// What replaced the online services: sign-in with a password, messages delivered
+// inside the app, and files kept on this computer.
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
@@ -40,45 +40,50 @@ beforeAll(async () => {
 });
 
 describe("signing in", () => {
-  const link = (body: Record<string, unknown>) => api().post("/api/auth/link").send(body);
-  const open = (url: string) => api().post("/api/auth/link/open").send({ token: new URL(url).searchParams.get("link") });
+  const register = (body: Record<string, unknown>) => api().post("/api/auth/register").send({ eventId: E, password: "my-password", ...body });
   const password = (body: Record<string, unknown>) => api().post("/api/auth/password").send(body);
 
-  it("a new student gets a link on screen, which works once", async () => {
-    const asked = await link({ app: "participant", email: "New@Student.test", eventId: E });
-    expect(asked.status).toBe(200);
-    expect(asked.body.link).toMatch(/^http:\/\/localhost:5174\/login\?link=/);
-    const opened = await open(asked.body.link);
-    expect(opened.body.existing).toBe(false);
-    const me = await api().get("/api/p/me").set(bearer(opened.body.token));
+  it("a new student makes an account once and signs in to it again", async () => {
+    const made = await register({ email: "New@Student.test" });
+    expect(made.status).toBe(201);
+    const me = await api().get("/api/p/me").set(bearer(made.body.token));
     expect(me.body).toMatchObject({ registration: null });
-    expect((await open(asked.body.link)).body.error).toBe("BAD_LINK");
-    // The next link opens the same account.
-    const again = await open((await link({ app: "participant", email: "new@student.test", eventId: E })).body.link);
-    expect(again.body.existing).toBe(true);
+    const again = await password({ app: "participant", email: "new@student.test", password: "my-password" });
     expect((await api().get("/api/p/me").set(bearer(again.body.token))).body.uid).toBe(me.body.uid);
+    // Nobody takes over the account by registering its email again.
+    expect((await register({ email: "new@student.test", password: "other-password" })).body.error).toBe("ACCOUNT_EXISTS");
+    expect((await password({ app: "participant", email: "new@student.test", password: "other-password" })).status).toBe(401);
   });
 
-  it("stores neither the link nor the session token itself", async () => {
-    const { body } = await link({ app: "participant", email: "hash@student.test", eventId: E });
-    const token = new URL(body.link).searchParams.get("link")!;
-    expect((await db.collection("loginLinks").doc(token).get()).exists).toBe(false);
-    const session = (await open(body.link)).body.token as string;
-    expect((await db.collection("sessions").doc(session).get()).exists).toBe(false);
+  it("refuses short passwords and unknown events", async () => {
+    expect((await register({ email: "x@student.test", password: "short" })).status).toBe(400);
+    expect((await register({ email: "x@student.test", eventId: "no-such-event" })).status).toBe(404);
+    expect(await findAccount("x@student.test")).toBeNull();
+  });
+
+  it("an imported student without a password makes one", async () => {
+    const uid = await saveAccount("imported@student.test", { name: "Imported", role: "participant", eventId: E });
+    const res = await register({ email: "imported@student.test" });
+    expect((await api().get("/api/p/me").set(bearer(res.body.token))).body).toMatchObject({ uid, profile: { name: "Imported" } });
+  });
+
+  it("stores neither the password nor the session token itself", async () => {
+    const { token } = (await register({ email: "hash@student.test" })).body;
+    expect((await db.collection("sessions").doc(token).get()).exists).toBe(false);
+    expect((await findAccount("hash@student.test"))!.get("passwordHash")).not.toContain("my-password");
+    expect(JSON.stringify((await api().get("/api/p/me").set(bearer(token))).body)).not.toMatch(/passwordHash|emailHash|emailEnc/);
   });
 
   it("keeps staff out of the student app and students out of the admin app", async () => {
-    await saveAccount("staff@aura.test", { name: "Staff", role: "organizer", eventId: E });
-    expect((await link({ app: "participant", email: "staff@aura.test", eventId: E })).body.error).toBe("STAFF_ACCOUNT");
+    await saveAccount("staff@aura.test", { name: "Staff", role: "organizer", eventId: E, passwordHash: await hashPassword("right-one") });
+    expect((await register({ email: "staff@aura.test" })).body.error).toBe("STAFF_ACCOUNT");
     expect((await findAccount("staff@aura.test"))!.get("role")).toBe("organizer");
-    expect((await link({ app: "admin", email: "new@student.test" })).body.error).toBe("STUDENT_ACCOUNT");
-    expect((await link({ app: "admin", email: "nobody@aura.test" })).body.error).toBe("NO_ACCOUNT");
-    expect((await link({ app: "participant", email: "x@student.test", eventId: "no-such-event" })).status).toBe(404);
+    expect((await password({ app: "participant", email: "staff@aura.test", password: "right-one" })).body.error).toBe("STAFF_ACCOUNT");
+    expect((await password({ app: "admin", email: "new@student.test", password: "my-password" })).body.error).toBe("STUDENT_ACCOUNT");
   });
 
-  it("an account with a password must use it, and signing out ends the session", async () => {
+  it("refuses a wrong password, and signing out ends the session", async () => {
     await saveAccount("locked@aura.test", { name: "Locked", role: "judge", eventId: E, passwordHash: await hashPassword("right-one") });
-    expect((await link({ app: "admin", email: "locked@aura.test" })).body.error).toBe("USE_PASSWORD");
     expect((await password({ app: "admin", email: "locked@aura.test", password: "wrong-one" })).status).toBe(401);
     expect((await password({ app: "admin", email: "nobody@aura.test", password: "wrong-one" })).status).toBe(401);
     const ok = await password({ app: "admin", email: "Locked@aura.test", password: "right-one" });
@@ -87,6 +92,19 @@ describe("signing in", () => {
     expect((await me()).body).toMatchObject({ role: "judge", eventId: E, email: "locked@aura.test" });
     expect((await api().post("/api/auth/logout").set(bearer(ok.body.token))).status).toBe(204);
     expect((await me()).status).toBe(401);
+  });
+
+  it("an organizer sets a new password for a student who forgot theirs", async () => {
+    const { token } = (await register({ email: "forgot@student.test" })).body;
+    const uid = (await findAccount("forgot@student.test"))!.id;
+    await col(E, "participants").doc(uid).set({ name: "Forgot", track: "AI", status: "registered", registeredAt: Timestamp.now() });
+    const set = (who: string, id = uid) => api().put(`/api/admin/events/${E}/participants/${id}/password`).set(bearer(who)).send({ password: "new-password" });
+    expect((await set(await tokenFor("vol1", { role: "volunteer", eventId: E }))).status).toBe(403);
+    expect((await set(org)).status).toBe(200);
+    expect((await api().get("/api/p/me").set(bearer(token))).status).toBe(401); // signed out everywhere
+    expect((await password({ app: "participant", email: "forgot@student.test", password: "my-password" })).status).toBe(401);
+    expect((await password({ app: "participant", email: "forgot@student.test", password: "new-password" })).status).toBe(200);
+    expect((await set(org, "p2")).status).toBe(409); // no email, so nothing to sign in with
   });
 });
 

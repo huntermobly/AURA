@@ -129,7 +129,7 @@ function Wizard({ initial, creating, onToggleNew, onCreated }: { initial: Draft;
       <PageIntro
         eyebrow="EVENT"
         title={creating ? "Create an event" : `Edit ${event?.name ?? ""}`}
-        subtitle={creating ? "Only the super admin creates events." : `Event code ${event?.code} · volunteers type this with their PIN.`}
+        subtitle={creating ? "Only the super admin creates events." : `Event code ${event?.code}`}
         actions={
           isSuper &&
           onToggleNew && (
@@ -155,7 +155,7 @@ function Wizard({ initial, creating, onToggleNew, onCreated }: { initial: Draft;
               <Field label="Event name">
                 <input value={d.name} onChange={(e) => set({ name: e.target.value })} />
               </Field>
-              <Field label="Event code" hint="Volunteers sign in with this code and their PIN. Can't change later.">
+              <Field label="Event code" hint="The student app finds the event by this code. Can't change later.">
                 <input value={d.code} disabled={!creating} maxLength={12} placeholder="HACK26" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
               </Field>
               <Field label="Starts" hint="Pick both the date and the time.">

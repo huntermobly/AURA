@@ -56,10 +56,9 @@ interface Session {
   me: Me | undefined
   /** Signed in with a finished profile. */
   registered: boolean
-  /** Returns a one-time sign-in link, which the app shows on screen (no email is sent). */
-  requestLink: (email: string) => Promise<string>
-  openLink: (linkToken: string) => Promise<void>
-  signInWithPassword: (email: string, password: string) => Promise<void>
+  signIn: (email: string, password: string) => Promise<void>
+  /** Makes a new account for this event and signs in. */
+  signUp: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -85,15 +84,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [qc],
   )
-  const requestLink = useCallback(
-    async (email: string) => {
+  const signIn = useCallback(async (email: string, password: string) => enter((await authApi<{ token: string }>('/password', { body: { app: 'participant', email, password } })).token), [enter])
+  const signUp = useCallback(
+    async (email: string, password: string) => {
       if (!eventQ.data) throw new Error(tr("Event not found. Run pnpm seed first."))
-      return (await authApi<{ link: string }>('/link', { body: { app: 'participant', email, eventId: eventQ.data.id } })).link
+      await enter((await authApi<{ token: string }>('/register', { body: { email, password, eventId: eventQ.data.id } })).token)
     },
-    [eventQ.data],
+    [enter, eventQ.data],
   )
-  const openLink = useCallback(async (linkToken: string) => enter((await authApi<{ token: string }>('/link/open', { body: { token: linkToken } })).token), [enter])
-  const signInWithPassword = useCallback(async (email: string, password: string) => enter((await authApi<{ token: string }>('/password', { body: { app: 'participant', email, password } })).token), [enter])
   const signOut = useCallback(async () => {
     // Signing out must work even when the server is stopped.
     await authApi('/logout', { method: 'POST' }).catch(() => undefined)
@@ -109,12 +107,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       event: eventQ.data,
       me,
       registered: Boolean(me?.registration?.status && me.profile?.name),
-      requestLink,
-      openLink,
-      signInWithPassword,
+      signIn,
+      signUp,
       signOut,
     }),
-    [signedIn, restoring, eventQ.data, eventQ.isLoading, meQ.isLoading, me, requestLink, openLink, signInWithPassword, signOut],
+    [signedIn, restoring, eventQ.data, eventQ.isLoading, meQ.isLoading, me, signIn, signUp, signOut],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

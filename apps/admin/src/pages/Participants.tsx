@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Drawer } from "@aura/ui";
 import { PARTICIPANT_STATUSES } from "@aura/shared";
-import { DataTable, Loader, PageIntro, Pager, Status } from "../components/common";
+import { DataTable, Loader, PageIntro, Pager, PasswordDialog, Status } from "../components/common";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { useApi, usePaged } from "../lib/hooks";
@@ -95,6 +95,8 @@ export function Participants() {
 
 export function ParticipantDrawer({ uid, onClose }: { uid: string; onClose: () => void }) {
   const { base } = useEvent();
+  const { role } = useSession();
+  const [settingPassword, setSettingPassword] = useState(false);
   const detail = useApi<Detail>(`${base}/participants/${uid}`);
   return (
     <Drawer title="Participant" onClose={onClose}>
@@ -145,6 +147,12 @@ export function ParticipantDrawer({ uid, onClose }: { uid: string; onClose: () =
                   {p.eligibility.override && <small className="muted"> (manual override)</small>}
                 </p>
               )}
+              {role !== "volunteer" && (
+                <button className="secondary" onClick={() => setSettingPassword(true)}>
+                  Set password
+                </button>
+              )}
+              {settingPassword && <PasswordDialog name={p.name} path={`${base}/participants/${uid}/password`} onClose={() => setSettingPassword(false)} />}
               <h4>Status</h4>
               <ol className="timeline">
                 {PARTICIPANT_STATUSES.filter((s) => !["flagged", "rejected"].includes(s) || s === p.status).map((s) => (

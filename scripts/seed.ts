@@ -25,9 +25,9 @@ if (process.argv.includes("--pipeline")) {
   await stats.recompute(s.eventId);
 }
 
-console.log(`\nStaff logins (password ${s.password}):`);
+console.log(`\nLogins (password ${s.password}):`);
 for (const st of s.staff) {
-  console.log(`  ${st.role.padEnd(10)} ${st.email.padEnd(26)}${st.pin ? ` PIN ${st.pin}` : ""}`);
+  console.log(`  ${st.role.padEnd(10)} ${st.email}`);
 }
 console.log(`  student    ${DEMO_STUDENT_EMAIL}`);
 console.log(`\nPlanted duplicates: ${s.plantedDuplicates.map((d) => `${d.uids.join("/")} (${d.kind})`).join(", ")}`);

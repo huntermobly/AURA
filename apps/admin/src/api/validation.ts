@@ -33,7 +33,7 @@ import {
   RubricBody,
   ScheduleBody,
   ScoreBody,
-
+  SetPasswordBody,
   SlotBody,
   SubmissionSettingsBody,
   TaskBody,
@@ -43,7 +43,6 @@ import {
   TicketResolveBody,
   UndoCheckinBody,
   VisibilityBody,
-  VolunteerLoginBody,
   WithdrawBody,
 } from "@aura/shared";
 
@@ -52,10 +51,11 @@ type Parser = { parse: (value: unknown) => unknown };
 const rules: [RegExp, Parser][] = [
   [/^\/events\/?$/, EventBody],
   [/^\/events\/[^/?]+$/, EventPatchBody],
-  [/^\/auth\/volunteer-login$/, VolunteerLoginBody],
   [/^\/staff\/?$/, CreateStaffBody],
   [/^\/staff\/[^/]+\/role$/, ChangeRoleBody],
   [/^\/staff\/[^/]+\/disable$/, DisableStaffBody],
+  [/^\/staff\/[^/]+\/password$/, SetPasswordBody],
+  [/\/participants\/[^/]+\/password$/, SetPasswordBody],
   [/\/registrations\/import$/, ImportBody],
   [/\/duplicates\/[^/]+\/(merge|dismiss)$/, DuplicateActionBody],
   [/\/eligibility\/run$/, EligibilityRunBody],

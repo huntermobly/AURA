@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS events_code ON events (code);
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT, role TEXT, eventId TEXT, emailHash TEXT, emailEnc TEXT,
   passwordHash TEXT, disabled BOOLEAN, college TEXT, year INTEGER, city TEXT, skills JSON,
-  githubUsername TEXT, photoUrl TEXT, pinKey TEXT, mentorTracks JSON, notifications JSON,
+  githubUsername TEXT, photoUrl TEXT, mentorTracks JSON, notifications JSON,
   communityOptIn BOOLEAN, createdAt TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS users_event_role ON users (eventId, role);
@@ -32,8 +32,9 @@ CREATE TABLE IF NOT EXISTS uniqueKeys (id TEXT PRIMARY KEY, uid TEXT, createdAt 
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, uid TEXT, createdAt TIMESTAMP, expiresAt TIMESTAMP);
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions (uid);
 
--- One-time sign-in links, also stored as a hash.
-CREATE TABLE IF NOT EXISTS loginLinks (id TEXT PRIMARY KEY, emailEnc TEXT, app TEXT, eventId TEXT, expiresAt TIMESTAMP);
+-- Left over from older versions, which also had sign-in links and volunteer PINs.
+DROP TABLE IF EXISTS loginLinks;
+DROP TABLE IF EXISTS volunteerPins;
 
 -- ---------- messages and certificates ----------
 
@@ -140,12 +141,6 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE TABLE IF NOT EXISTS tasks (
   event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED, id TEXT NOT NULL,
   title TEXT, assignedTo TEXT, shift TEXT, dueAt TIMESTAMP, status TEXT, notes TEXT, remindedAt TIMESTAMP,
-  PRIMARY KEY (event_id, id)
-);
-
-CREATE TABLE IF NOT EXISTS volunteerPins (
-  event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED, id TEXT NOT NULL,
-  uid TEXT, createdAt TIMESTAMP,
   PRIMARY KEY (event_id, id)
 );
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { COL, DOC } from "@aura/shared";
-import { isLocalUploadUrl } from "@aura/shared/local";
+import { DEMO_LOGINS, isLocalUploadUrl } from "@aura/shared/local";
 import { FieldValue, Timestamp, db } from "../../src/core/db.js";
 import { seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
 import { rebalanceDueSlots } from "../../src/admin/allotment/allotment.service.js";
@@ -43,10 +43,10 @@ describe("D7: seed", () => {
     expect(rubric.get("criteria").reduce((t: number, c: { weight: number }) => t + c.weight, 0)).toBe(100);
   });
 
-  it("seeded volunteers log in with their dev PINs", async () => {
-    const v = s.staff.find((x) => x.role === "volunteer")!;
-    const res = await api().post("/api/admin/auth/volunteer-login").send({ eventCode: s.eventCode, pin: v.pin });
-    expect(res.status).toBe(200);
+  it("every test login shown on the sign-in pages works", async () => {
+    const signIn = (app: string, email: string) => api().post("/api/auth/password").send({ app, email, password: DEMO_LOGINS.password });
+    for (const { role, email } of DEMO_LOGINS.staff) expect((await signIn("admin", email)).status, role).toBe(200);
+    expect((await signIn("participant", DEMO_LOGINS.student)).status).toBe(200);
   });
 });
 

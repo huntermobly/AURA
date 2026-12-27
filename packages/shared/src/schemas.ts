@@ -49,7 +49,7 @@ export const User = z.object({
   name: z.string(),
   emailHash: z.string().optional(),
   emailEnc: z.string().optional(),
-  /** Only accounts that sign in with a password. */
+  /** Empty for an imported student who hasn't made a password yet. */
   passwordHash: z.string().optional(),
   college: z.string().optional(),
   year: z.number().int().optional(),
@@ -61,8 +61,6 @@ export const User = z.object({
   /** Staff and participants belong to one event; the super admin has "*". */
   eventId: z.string().optional(),
   disabled: z.boolean().optional(),
-  /** Doc ID of the volunteer's current PIN in events/{id}/volunteerPins. */
-  pinKey: z.string().optional(),
   /** Mentors: the tracks they cover (plan D20). */
   mentorTracks: z.array(z.string()).optional(),
 });
@@ -125,7 +123,7 @@ export const Round = z.object({ id, name: z.string(), startAt: TimestampValue, e
 
 export const Event = z.object({
   name: z.string(),
-  /** Short code volunteers type with their PIN to sign in. */
+  /** Short code the student app finds its event by. */
   code: z.string(),
   mode: EventMode,
   startAt: TimestampValue,

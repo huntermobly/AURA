@@ -26,16 +26,16 @@ export const apiLimiter = rateLimit({
   message: json,
 });
 
-/** What a sign-in is aimed at: one email address, or one event's PINs. */
+/** The email address a sign-in is aimed at. */
 export function signInTarget(req: Request): string {
-  const b = (req.body ?? {}) as { email?: unknown; eventCode?: unknown };
-  return `${req.path}|${String(b.email ?? b.eventCode ?? "").trim().toLowerCase()}`;
+  const b = (req.body ?? {}) as { email?: unknown };
+  return `${req.path}|${String(b.email ?? "").trim().toLowerCase()}`;
 }
 
 /**
- * Sign-in routes: guessing a password or a 6-digit PIN must be slow. Only failed
- * tries count, and per account rather than per computer, so one person's typing
- * mistakes don't lock out everyone else.
+ * Sign-in routes: guessing a password must be slow. Only failed tries count, and
+ * per account rather than per computer, so one person's typing mistakes don't lock
+ * out everyone else.
  */
 export const strictLimiter = rateLimit({
   windowMs: 15 * 60_000,

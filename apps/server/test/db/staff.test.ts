@@ -7,18 +7,17 @@ import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./hel
 let superToken: string;
 let orgToken: string;
 let eventId: string;
-let eventCode: string;
+const password = "first-password";
 
 beforeAll(async () => {
   await resetDatabase();
   superToken = await tokenFor("super1", { role: "superadmin", eventId: "*" });
-  const body = eventBody();
-  eventCode = body.code;
-  eventId = (await api().post("/api/admin/events").set(bearer(superToken)).send(body)).body.id;
+  eventId = (await api().post("/api/admin/events").set(bearer(superToken)).send(eventBody())).body.id;
 });
 
 /** What the server says about an account that signs in. */
 const signedIn = async (token: string) => (await api().get("/api/auth/me").set(bearer(token))).body as Record<string, unknown>;
+const signIn = (email: string, pw: string) => api().post("/api/auth/password").send({ app: "admin", email, password: pw });
 const uidOf = async (email: string) => (await findAccount(email))!.id;
 
 describe("D5: staff and roles", () => {
@@ -26,7 +25,7 @@ describe("D5: staff and roles", () => {
     const res = await api()
       .post("/api/admin/staff")
       .set(bearer(superToken))
-      .send({ email: "org@aura.test", name: "Org", role: "organizer", eventId });
+      .send({ email: "org@aura.test", name: "Org", password, role: "organizer", eventId });
     expect(res.status).toBe(201);
     orgToken = await startSession(res.body.uid);
     expect(await signedIn(orgToken)).toMatchObject({ role: "organizer", eventId, email: "org@aura.test" });
@@ -37,20 +36,28 @@ describe("D5: staff and roles", () => {
       const res = await api()
         .post("/api/admin/staff")
         .set(bearer(orgToken))
-        .send({ email: `${role}@aura.test`, name: role, role });
+        .send({ email: `${role}@aura.test`, name: role, password, role });
       expect(res.status).toBe(201);
-      expect(await signedIn(await startSession(res.body.uid))).toMatchObject({ role, eventId });
+      const login = await signIn(`${role}@aura.test`, password);
+      expect(await signedIn(login.body.token)).toMatchObject({ role, eventId });
     }
     expect(await auditFor(eventId, "staff.create")).toHaveLength(4);
   });
 
+  it("new staff need a password of at least 8 characters", async () => {
+    for (const bad of [undefined, "short"]) {
+      const res = await api().post("/api/admin/staff").set(bearer(orgToken)).send({ email: "z@aura.test", name: "Z", role: "judge", password: bad });
+      expect(res.status).toBe(400);
+    }
+  });
+
   it("organizer cannot create an organizer or staff for another event", async () => {
-    const a = await api().post("/api/admin/staff").set(bearer(orgToken)).send({ email: "x@aura.test", name: "X", role: "organizer" });
+    const a = await api().post("/api/admin/staff").set(bearer(orgToken)).send({ email: "x@aura.test", name: "X", password, role: "organizer" });
     expect(a.status).toBe(403);
     const b = await api()
       .post("/api/admin/staff")
       .set(bearer(orgToken))
-      .send({ email: "y@aura.test", name: "Y", role: "judge", eventId: "other" });
+      .send({ email: "y@aura.test", name: "Y", password, role: "judge", eventId: "other" });
     expect(b.status).toBe(403);
   });
 
@@ -71,37 +78,31 @@ describe("D5: staff and roles", () => {
     expect(entry).toMatchObject({ before: { role: "mentor" }, after: { role: "judge" }, reason: "Needed more judges" });
   });
 
-  it("issues a volunteer PIN that signs the volunteer in", async () => {
+  it("an organizer sets a new password, which signs the volunteer out and replaces the old one", async () => {
     const vol = await uidOf("volunteer@aura.test");
-    const pinRes = await api().post(`/api/admin/staff/${vol}/pin`).set(bearer(orgToken));
-    expect(pinRes.status).toBe(200);
-    expect(pinRes.body.pin).toMatch(/^\d{6}$/);
+    const before = await startSession(vol);
+    const res = await api().put(`/api/admin/staff/${vol}/password`).set(bearer(orgToken)).send({ password: "second-password" });
+    expect(res.status).toBe(200);
+    expect((await api().get("/api/auth/me").set(bearer(before))).status).toBe(401);
+    expect((await signIn("volunteer@aura.test", password)).status).toBe(401);
+    expect((await signIn("volunteer@aura.test", "second-password")).status).toBe(200);
+    expect(JSON.stringify(await auditFor(eventId, "staff.password"))).not.toContain("second-password");
+  });
 
-    const login = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin: pinRes.body.pin });
-    expect(login.status).toBe(200);
-    expect(await signedIn(login.body.token)).toMatchObject({ uid: vol, role: "volunteer", eventId });
-
-    const wrongPin = pinRes.body.pin === "000000" ? "111111" : "000000";
-    const wrong = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin: wrongPin });
-    expect(wrong.status).toBe(401);
-
-    // A new PIN replaces the old one (they differ unless the 1-in-a-million repeat happens).
-    const again = await api().post(`/api/admin/staff/${vol}/pin`).set(bearer(orgToken));
-    if (again.body.pin !== pinRes.body.pin) {
-      const old = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin: pinRes.body.pin });
-      expect(old.status).toBe(401);
-    }
+  it("only the super admin sets an organizer's password", async () => {
+    const org = await uidOf("org@aura.test");
+    const set = (token: string) => api().put(`/api/admin/staff/${org}/password`).set(bearer(token)).send({ password: "second-password" });
+    expect((await set(orgToken)).status).toBe(403);
+    expect((await set(superToken)).status).toBe(200);
+    orgToken = (await signIn("org@aura.test", "second-password")).body.token;
   });
 
   it("a disabled volunteer can't log in", async () => {
     const vol = await uidOf("volunteer@aura.test");
-    const { pin } = (await api().post(`/api/admin/staff/${vol}/pin`).set(bearer(orgToken))).body;
     const before = await startSession(vol);
     const dis = await api().post(`/api/admin/staff/${vol}/disable`).set(bearer(orgToken)).send({ reason: "Left the event" });
     expect(dis.status).toBe(200);
-    const login = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin });
-    expect(login.status).toBe(401);
-    expect((await findAccount("volunteer@aura.test"))!.get("disabled")).toBe(true);
+    expect((await signIn("volunteer@aura.test", "second-password")).body.error).toBe("DISABLED");
     expect((await api().get("/api/auth/me").set(bearer(before))).status).toBe(401); // signed out everywhere
   });
 });

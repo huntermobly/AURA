@@ -14,8 +14,6 @@ export const config = {
   /** Only this computer can connect. */
   host: "127.0.0.1",
   publicUrl: LOCAL.apiUrl,
-  adminUrl: LOCAL.adminUrl,
-  participantUrl: LOCAL.participantUrl,
   corsOrigins: [LOCAL.adminUrl, LOCAL.participantUrl] as string[],
   /** The database, keys and uploaded files. Not in git. Tests use a throwaway folder. */
   dataDir: isTest

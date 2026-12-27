@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { StaffRole } from "@aura/shared";
-import { DataTable, Dialog, Field, Loader, PageIntro, Panel, ReasonDialog, Status } from "../components/common";
+import { PASSWORD_MIN } from "@aura/shared/local";
+import { DataTable, Dialog, Field, Loader, PageIntro, Panel, PasswordDialog, ReasonDialog, Status } from "../components/common";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { label } from "../lib/format";
 
-// Staff management (plan A3): create, list, change role, disable; volunteer PINs.
+// Staff management (plan A3): create, list, change role, set a password, disable.
 
 interface StaffRow extends Record<string, unknown> {
   uid: string;
@@ -14,7 +15,6 @@ interface StaffRow extends Record<string, unknown> {
   email: string | null;
   role: StaffRole;
   disabled: boolean;
-  hasPin: boolean;
 }
 
 export function Staff() {
@@ -24,15 +24,14 @@ export function Staff() {
   const roles: StaffRole[] = isSuper ? ["organizer", "volunteer", "mentor", "judge"] : ["volunteer", "mentor", "judge"];
   const list = useApi<{ items: StaffRow[] }>(eventId ? `/staff${isSuper ? `?eventId=${eventId}` : ""}` : null);
   const { run, busy } = useAction();
-  const [form, setForm] = useState({ name: "", email: "", role: roles[0] as StaffRole });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: roles[0] as StaffRole });
   const [selected, setSelected] = useState<StaffRow | null>(null);
-  const [pin, setPin] = useState<{ name: string; pin: string } | null>(null);
-  const [pending, setPending] = useState<null | { kind: "role"; role: StaffRole } | { kind: "disable" }>(null);
+  const [pending, setPending] = useState<null | { kind: "role"; role: StaffRole } | { kind: "disable" } | { kind: "password" }>(null);
   const [filter, setFilter] = useState<"all" | StaffRole>("all");
 
   const create = async () => {
     const r = await run("POST", "/staff", { ...form, eventId: isSuper ? eventId : undefined }, `${form.name} added as ${form.role}`);
-    if (r) setForm({ ...form, name: "", email: "" });
+    if (r) setForm({ ...form, name: "", email: "", password: "" });
   };
 
   return (
@@ -51,6 +50,9 @@ export function Staff() {
           </Field>
           <Field label="Email">
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+          </Field>
+          <Field label="Password">
+            <input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={PASSWORD_MIN} placeholder={`At least ${PASSWORD_MIN} characters`} autoComplete="off" required />
           </Field>
           <Field label="Role">
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}>
@@ -83,7 +85,6 @@ export function Staff() {
               { key: "name", label: "Name" },
               { key: "email", label: "Email" },
               { key: "role", label: "Role", render: (r) => label(r.role) },
-              { key: "hasPin", label: "Sign-in PIN", render: (r) => (r.role === "volunteer" ? (r.hasPin ? "Issued" : "Not issued") : "—") },
               { key: "disabled", label: "Status", render: (r) => <Status value={r.disabled ? "disabled" : "active"} /> },
             ]}
           />
@@ -96,16 +97,9 @@ export function Staff() {
             {selected.email} · {label(selected.role)}
           </p>
           <div className="button-row">
-            {selected.role === "volunteer" && (
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={async () => {
-                  const r = await run<{ pin: string }>("POST", `/staff/${selected.uid}/pin`, {});
-                  if (r) setPin({ name: selected.name, pin: r.pin });
-                }}
-              >
-                {selected.hasPin ? "Issue new PIN" : "Issue sign-in PIN"}
+            {roles.includes(selected.role) && (
+              <button className="primary" onClick={() => setPending({ kind: "password" })}>
+                Set password
               </button>
             )}
             {roles
@@ -145,11 +139,15 @@ export function Staff() {
           onConfirm={(reason) => run("POST", `/staff/${selected.uid}/disable`, { disabled: !selected.disabled, reason }, "Saved")}
         />
       )}
-      {pin && (
-        <Dialog title={`Sign-in PIN for ${pin.name}`} onClose={() => setPin(null)}>
-          <p className="big-code">{pin.pin}</p>
-          <p className="hint">Shown once. Give it to the volunteer privately. They sign in with the event code and this PIN; a new PIN replaces it.</p>
-        </Dialog>
+      {selected && pending?.kind === "password" && (
+        <PasswordDialog
+          name={selected.name}
+          path={`/staff/${selected.uid}/password`}
+          onClose={() => {
+            setPending(null);
+            setSelected(null);
+          }}
+        />
       )}
     </div>
   );

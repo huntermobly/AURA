@@ -20,7 +20,7 @@ Dates are ISO strings. Errors look like
 
 | Route | Request | Response |
 |---|---|---|
-| `GET /me` | — | `{ "uid": "p001", "profile": { "name": "…", "college": "…", "skills": […], "email": "…", "hasPassword": false }, "registration": { "status": "eligible", "eligibility": {…}, "teamId": "…", … } }` |
+| `GET /me` | — | `{ "uid": "p001", "profile": { "name": "…", "college": "…", "skills": […], "email": "…" }, "registration": { "status": "eligible", "eligibility": {…}, "teamId": "…", … } }` |
 | `GET /status` | — | `{ "status": "room_assigned", "eligibility": { "result": "eligible", "reason": "All checks passed" }, "teamId": "team01", "slotId": "slot1", "roomId": "r1", "seat": "A101-3", "checkedInAt": null }` |
 | `GET /event` | — | `{ "id", "name", "code", "mode", "startAt", "endAt", "teamMin", "teamMax", "tracks", "rounds", "deadlines": { "teamLock", "submission" }, "problemsReleaseAt", "teamsLocked", "submissionsLocked", "leaderboardVisible", "resultsPublishedAt", "meals": [{ "id", "name", "startAt", "endAt" }], "eligibilityRules", "content": { "venue", "tagline", "rulesUrl", "rules", "prizes", "alumni", "map": { "imageUrl", "markers": [{ "layer", "label", "x", "y" }] } } }` (content is edited in the admin app) |
 | `PUT /registration` | `{ "name": "Asha Rao", "email": "asha@x.in", "college": "SAKEC", "year": 2, "city": "Mumbai", "skills": ["react"], "track": "AI", "githubUsername": "asharao", "photoUrl": "http://localhost:3000/uploads/…" }` | `201 { "registered": true }` — runs eligibility and duplicate checks, queues a confirmation message. |
