@@ -13,9 +13,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "paths": {
-      "@hackos/shared": ["./packages/shared/src/index.ts"],
-      "@hackos/shared/local": ["./packages/shared/src/local.ts"],
-      "@hackos/shared/crypto": ["./packages/shared/src/crypto/index.ts"]
+      "@aura/shared": ["./packages/shared/src/index.ts"],
+      "@aura/shared/local": ["./packages/shared/src/local.ts"],
+      "@aura/shared/crypto": ["./packages/shared/src/crypto/index.ts"]
     },
     "noEmit": true
   }
