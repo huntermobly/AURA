@@ -38,7 +38,7 @@ The database is SQLite, which is built into Node.js, so there is nothing else to
 ## First-time setup
 
 1. Install **Node.js 22.13 or newer** and **pnpm**. `corepack enable` turns on the pnpm that comes with Node.js; `npm i -g pnpm` works too.
-2. Clone the repo and run `pnpm install`. This is the only step that needs the internet.
+2. Clone the repo and run `pnpm install`. After this step AURA needs no internet. Only the optional browser tests download a browser once.
 3. Run `pnpm seed --pipeline` to load the demo data: 200 made-up students, 50 teams and 10 rooms.
 4. Run `pnpm dev`.
 
@@ -49,6 +49,16 @@ The database is SQLite, which is built into Node.js, so there is nothing else to
 | API server | http://localhost:3000 |
 
 All of them accept connections from this computer only.
+
+### The API server
+
+The two apps are only the screens. When someone signs in, registers or joins a team, the app asks the API server to do it. The server checks the rules, saves the data in the SQL database and sends the answer back.
+
+- Only the two apps use it. http://localhost:3000 has no page of its own, so opening it shows an error, and that is normal.
+- To check that it is running, open http://localhost:3000/api/public/health. It shows `{"status":"ok","database":"ok"}`.
+- It needs no internet and no API keys. "API" only means how the apps talk to the server.
+- `pnpm dev` starts it together with both apps.
+- Its code is in `apps/server`, written in TypeScript with Express. Its routes are listed in [docs/API.md](docs/API.md) and [docs/PARTICIPANT-API.md](docs/PARTICIPANT-API.md).
 
 ### Signing in
 
