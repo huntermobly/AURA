@@ -32,7 +32,7 @@ export default function Problems() {
   const [open, setOpen] = useState<Problem | null>(null)
   const list: Problem[] = raw.map((p) => ({ ...p, released: true, releaseAt: fmtDT(p.releaseAt) }))
   const state: 'released' | 'locked' = list.length || isLoading ? 'released' : 'locked'
-  const unlockAt = event?.rounds[0]?.startAt ?? event?.startAt
+  const unlockAt = event?.problemsReleaseAt
   const cd = countdown(unlockAt, now)
   const tracks = Array.from(new Set(list.map((p) => p.track)))
   const choose = async (p: Problem) => {
@@ -51,8 +51,8 @@ export default function Problems() {
       {state === 'locked' && (
         <Card className="flex flex-col items-center gap-4 p-8 text-center">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Lock size={26} /></span>
-          <div><h2 className="text-xl font-extrabold text-ink">{cd.passed ? tr("Problems unlock soon") : `${tr("Problems unlock on")} ${fmtDT(unlockAt)}`}</h2><p className="text-sm text-muted">{tr("You’ll get a notification the moment your track is released.")}</p></div>
-          <Countdown parts={[[cd.days, tr("Days")], [cd.hours, tr("Hours")], [cd.minutes, tr("Minutes")]]} />
+          <div><h2 className="text-xl font-extrabold text-ink">{!unlockAt || cd.passed ? tr("Problems unlock soon") : `${tr("Problems unlock on")} ${fmtDT(unlockAt)}`}</h2><p className="text-sm text-muted">{tr("You’ll get a notification the moment your track is released.")}</p></div>
+          {!cd.passed && <Countdown parts={[[cd.days, tr("Days")], [cd.hours, tr("Hours")], [cd.minutes, tr("Minutes")]]} />}
         </Card>
       )}
       {tracks.map((t) => (

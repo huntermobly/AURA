@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, CalendarDays, CalendarRange, FileUp, Gift, Handshake, House, IdCard, Lightbulb, Megaphone, Route, Star, Ticket, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
+import { Award, BadgeCheck, CalendarDays, CalendarRange, FileUp, Gift, Handshake, House, Lightbulb, Megaphone, Route, Star, Ticket, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import type { StringKey } from '../../i18n/strings'
 
 export interface NavItem { to: string; key: StringKey; icon: LucideIcon; badge?: number }
@@ -12,7 +12,7 @@ export const navSections: NavSection[] = [
   { key: 'nav.prepare', items: [
     { to: '/team', key: 'nav.team', icon: UsersRound },
     { to: '/journey', key: 'nav.journey', icon: Route },
-    { to: '/my-id', key: 'nav.myid', icon: IdCard },
+
   ] },
   { key: 'nav.hackathon', items: [
     { to: '/schedule', key: 'nav.schedule', icon: CalendarDays },
@@ -37,6 +37,6 @@ export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), p
 export const mobileTabs: NavItem[] = [
   allNavItems[0], // home
   allNavItems.find((i) => i.to === '/team')!,
-  allNavItems.find((i) => i.to === '/my-id')!,
+  allNavItems.find((i) => i.to === '/journey')!,
   allNavItems.find((i) => i.to === '/schedule')!,
 ]

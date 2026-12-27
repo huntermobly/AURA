@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
-// The app's data is saved on this phone, so it opens and shows the last known
-// state (ID card, room, schedule, team) when the server is stopped. Cleared on sign-out.
+// The app's data is saved in this browser, so it opens and shows the last known
+// state (room, schedule, team) when the server is stopped. Cleared on sign-out.
 
 const WEEK = 7 * 24 * 3_600_000
 export const CACHE_KEY = 'aura-cache'
@@ -31,22 +31,20 @@ const storage = (() => {
 export const persister = createSyncStoragePersister({ storage, key: CACHE_KEY, throttleTime: 2000 })
 
 /** Bump when a cached response shape changes, so old saved data is dropped. */
-export const CACHE_BUSTER = 'v1'
+export const CACHE_BUSTER = 'v2'
 
 export const persistOptions = {
   persister,
   maxAge: WEEK,
   buster: CACHE_BUSTER,
   dehydrateOptions: {
-    // Keep successful API reads only: not the device key (not serializable) or
-    // the food pass (expires in 15 minutes).
-    shouldDehydrateQuery: (q: { state: { status: string }; queryKey: readonly unknown[] }) =>
-      q.state.status === 'success' && !['device-id', '/food-pass'].includes(String(q.queryKey[0])),
+    shouldDehydrateQuery: (q: { state: { status: string } }) => q.state.status === 'success',
   },
 }
 
 export function clearSavedData() {
-  queryClient.clear()
+  // The event itself is public and still shown on the sign-in page.
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'public-event' })
   try {
     storage?.removeItem(CACHE_KEY)
   } catch {

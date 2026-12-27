@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react'
-import { IdCard, KeyRound, Route, UsersRound } from 'lucide-react'
+import { CalendarDays, KeyRound, Route, UsersRound } from 'lucide-react'
 import { AuraLogo } from '../ui/Misc'
 import { ThemeToggle } from './TopBar'
 import { useConfig } from '../../config'
 import { tr } from '../../i18n/strings'
 
 const points = [
-  { icon: KeyRound, text: tr("Sign in with a one-time code, no password") },
+  { icon: KeyRound, text: tr("Sign in with your email, no password needed") },
   { icon: UsersRound, text: tr("Find teammates with matching skills") },
   { icon: Route, text: tr("Travel together and book your arrival slot") },
-  { icon: IdCard, text: tr("A digital ID that works even without internet") },
+  { icon: CalendarDays, text: tr("Your schedule, room, mentors and results in one place") },
 ]
 
-/** Split layout for login / code / onboarding (outside the sidebar). */
+/** Split layout for login / onboarding (outside the sidebar). */
 export function AuthLayout({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const config = useConfig()
   return (

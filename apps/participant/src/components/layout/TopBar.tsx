@@ -8,8 +8,8 @@ import { useConfig } from '../../config'
 import { useTheme } from '../../lib/theme'
 import { useOffline } from '../../lib/offline'
 import { useSession } from '../../lib/session'
-import { useFeed, useMentors, useSchedule, useTeam } from '../../lib/live'
-import { ago, fmtDT } from '../../lib/format'
+import { useFeed, useMentors, useSchedule } from '../../lib/live'
+import { fmtDT } from '../../lib/format'
 import { useNow } from '../../lib/data'
 import { useLang } from '../../i18n/strings'
 import { cn } from '../../lib/cn'
@@ -78,16 +78,15 @@ function Row({ icon, title, sub, onClick }: { icon: ReactNode; title: string; su
 
 const READ_KEY = 'aura-notifications-read'
 
-/** Recent announcements, upcoming mentor sessions and teammates who still have to enroll. */
+/** Recent announcements and upcoming mentor sessions. */
 function useNotifications() {
   const { items: feed } = useFeed()
   const { data: mentors } = useMentors()
-  const { data: team } = useTeam()
+
   const now = useNow(60_000)
   const list: Array<{ id: string; title: string; time: string; tone: string; to: string; at: number }> = []
   for (const a of feed.slice(0, 6)) list.push({ id: `a_${a.id}`, title: a.emergency ? `${tr("Emergency:")} ${a.title}` : a.title, time: a.time, tone: a.emergency ? 'rose' : 'slate', to: '/announcements', at: new Date(a.createdAt).getTime() })
-  for (const b of mentors?.bookings ?? []) if (new Date(b.startAt).getTime() > now) list.push({ id: `m_${b.id}`, title: `${tr("Mentor session")} ${fmtDT(b.startAt)} with ${b.mentorName ?? 'a mentor'}`, time: ago(b.startAt) || 'Upcoming', tone: 'indigo', to: '/mentors', at: now })
-  for (const m of team?.team?.members ?? []) if (!m.isMe && m.enrollment !== 'enrolled') list.push({ id: `e_${m.uid}`, title: `${m.name?.split(' ')[0] ?? 'A teammate'} ${tr("hasn’t enrolled their ID yet")}`, time: 'Team', tone: 'amber', to: '/team', at: now - 1 })
+  for (const b of mentors?.bookings ?? []) if (new Date(b.startAt).getTime() > now) list.push({ id: `m_${b.id}`, title: `${tr("Mentor session")} ${fmtDT(b.startAt)} · ${b.mentorName ?? tr('Mentor')}`, time: tr('Upcoming'), tone: 'indigo', to: '/mentors', at: now })
   return list.sort((a, b) => b.at - a.at)
 }
 

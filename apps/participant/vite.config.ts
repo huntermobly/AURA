@@ -7,13 +7,13 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Installable, with the app shell cached so My ID and the schedule open offline (plan S1, S7).
+    // Installable, with the app shell cached so the app opens and shows saved pages when the server is stopped (plan S1).
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
         name: "AURA · Student",
         short_name: "AURA",
-        description: "Your hackathon: team, travel, ID, schedule and results",
+        description: "Your hackathon: team, travel, schedule and results",
         start_url: "/",
         display: "standalone",
         background_color: "#eef0fa",
@@ -29,5 +29,4 @@ export default defineConfig({
     }),
   ],
   server: { port: 5174, strictPort: true, proxy: { "/api": "http://localhost:3000" } },
-  build: { chunkSizeWarningLimit: 1500 },
 });

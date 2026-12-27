@@ -31,7 +31,7 @@ function Suggestions({ team }: { team: TeamView['team'] }) {
   const suggestions = (data?.suggestions ?? []).slice(0, 6).map((s) => ({
     ...s,
     match: Math.max(40, Math.min(99, Math.round(60 + (s.score / top) * 39))),
-    why: [s.missing.length ? `Has ${s.missing.slice(0, 2).join(', ')}${team ? ' your team is missing' : ' that complements you'}` : 'Similar skills', s.sameTrack ? 'same track' : null].filter(Boolean).join(', '),
+    why: [s.missing.length ? `${tr('Adds')} ${s.missing.slice(0, 2).join(', ')}` : tr('Similar skills'), s.sameTrack ? tr('same track') : null].filter(Boolean).join(', '),
   }))
   const leader = team && team.leaderUid === me?.uid && team.status !== 'locked'
   const connect = async (uid: string) => { if (await run('POST', '/connections', { toUid: uid }, tr("Connection request sent"))) setSent([...sent, uid]) }
@@ -50,7 +50,7 @@ function Suggestions({ team }: { team: TeamView['team'] }) {
             <div className="flex items-start gap-3">
               <Avatar name={s.name} size={42} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2"><p className="truncate font-bold text-ink">{s.name}</p><span className="shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-bold text-violet-700">{s.match}% match</span></div>
+                <div className="flex items-center justify-between gap-2"><p className="truncate font-bold text-ink">{s.name}</p><span className="shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-bold text-violet-700">{s.match}% {tr("match")}</span></div>
                 <p className="truncate text-xs text-muted">{[s.college, s.city, s.track].filter(Boolean).join(' · ')}</p>
               </div>
             </div>
@@ -79,7 +79,7 @@ function ReplacementToggle({ initial }: { initial: TeamView['openToReplacement']
       {on && (
         <div className="anim-fade mt-4 space-y-3 border-t border-line pt-4">
           <Field label={tr("Skills you can fill in with")}><Input value={skills} onChange={(e) => setSkills(e.target.value)} /></Field>
-          <Field label={tr("Availability")}><Select value={availability} onChange={(e) => setAvailability(e.target.value)}><option>{tr("Full event")}</option><option>{tr("Day 1 only")}</option><option>{tr("Day 2 and 3")}</option></Select></Field>
+          <Field label={tr("Availability")}><Select value={availability} onChange={(e) => setAvailability(e.target.value)}>{['Full event', 'Day 1 only', 'Day 2 and 3'].map((x) => <option key={x} value={x}>{tr(x)}</option>)}</Select></Field>
           <button className="btn-secondary w-full" onClick={() => void save()}>{tr("Save preferences")}</button>
         </div>
       )}
@@ -97,7 +97,7 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
   const lockIn = countdown(event?.deadlines.teamLock, now)
   const teamLock = fmtDT(event?.deadlines.teamLock)
   const copy = (text: string, msg: string, description?: string) => navigator.clipboard.writeText(text).then(() => toast(msg, { description, kind: 'success' }), () => toast(text, { kind: 'info' }))
-  const teamRequests = view.requests.map((r) => ({ type: r.type, who: team.members.find((m) => m.uid === r.uid)?.name ?? 'Someone', status: r.status, when: ago(r.createdAt) }))
+  const teamRequests = view.requests.map((r) => ({ type: r.type, who: team.members.find((m) => m.uid === r.uid)?.name ?? tr('Someone'), status: r.status, when: ago(r.createdAt) }))
   const [newReq, setNewReq] = useState(false)
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -111,7 +111,7 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
             </div>
             <div className="rounded-2xl bg-surface-2 px-4 py-3">
               <p className="text-[11px] font-bold uppercase tracking-wider text-faint">{tr("Invite code")}</p>
-              <div className="flex items-center gap-2"><span className="font-mono text-lg font-bold text-ink">{team.inviteCode}</span><button aria-label={tr("Copy invite code")} className="rounded-lg p-1.5 text-muted hover:bg-brand-50 hover:text-brand-600" onClick={() => void copy(team.inviteCode, 'Invite code copied')}><Copy size={15} /></button></div>
+              <div className="flex items-center gap-2"><span className="font-mono text-lg font-bold text-ink">{team.inviteCode}</span><button aria-label={tr("Copy invite code")} className="rounded-lg p-1.5 text-muted hover:bg-brand-50 hover:text-brand-600" onClick={() => void copy(team.inviteCode, tr('Invite code copied'))}><Copy size={15} /></button></div>
             </div>
           </div>
           {locked
@@ -120,7 +120,7 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between px-6 pt-6"><h3 className="text-[17px] font-bold text-ink">{tr("Members")}</h3>{!locked && <button className="btn-secondary px-4 py-2 text-xs" onClick={() => void copy(`${location.origin}/team?code=${team.inviteCode}`, 'Invite link copied', 'Share it with your teammate.')}><Link2 size={14} /> {tr("Share invite link")}</button>}</div>
+          <div className="flex items-center justify-between px-6 pt-6"><h3 className="text-[17px] font-bold text-ink">{tr("Members")}</h3>{!locked && <button className="btn-secondary px-4 py-2 text-xs" onClick={() => void copy(`${location.origin}/team?code=${team.inviteCode}`, tr('Invite link copied'), tr('Share it with your teammate.'))}><Link2 size={14} /> {tr("Share invite link")}</button>}</div>
           <ul className="mt-3 divide-y divide-line">
             {team.members.map((m) => (
               <li key={m.uid} className="flex flex-wrap items-center gap-3 px-6 py-4 sm:flex-nowrap">
@@ -130,8 +130,8 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
                   <p className="flex items-center gap-1 truncate text-xs text-muted">{m.college}{m.githubUsername && <> · <GithubIcon size={11} /> {m.githubUsername}</>}</p>
                 </div>
                 <div className="hidden flex-wrap gap-1 md:flex">{(m.skills ?? []).slice(0, 4).map((s) => <span key={s} className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">{s}</span>)}</div>
-                <StatusPill status={m.enrollment === 'enrolled' ? 'Enrolled' : 'Pending'} />
-                {!locked && iAmLeader && !m.isMe && <button aria-label={`${tr("Remove")} ${m.name}`} className="rounded-lg p-2 text-faint hover:bg-rose-50 hover:text-rose-600" onClick={() => confirm({ title: `${tr("Remove")} ${m.name}?`, message: tr("They will leave the team and can join another team before the lock."), confirmLabel: tr("Remove"), danger: true, onConfirm: () => void run('DELETE', `/teams/${team.id}/members/${m.uid}`, undefined, `${m.name} removed`) })}><UserMinus size={17} /></button>}
+                <StatusPill status={m.checkedIn ? 'Checked in' : 'Not arrived yet'} />
+                {!locked && iAmLeader && !m.isMe && <button aria-label={`${tr("Remove")} ${m.name}`} className="rounded-lg p-2 text-faint hover:bg-rose-50 hover:text-rose-600" onClick={() => confirm({ title: `${tr("Remove")} ${m.name}?`, message: tr("They will leave the team and can join another team before the lock."), confirmLabel: tr("Remove"), danger: true, onConfirm: () => void run('DELETE', `/teams/${team.id}/members/${m.uid}`, undefined, `${m.name}: ${tr('removed from the team')}`) })}><UserMinus size={17} /></button>}
               </li>
             ))}
           </ul>
@@ -151,7 +151,7 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
             {teamRequests.length === 0 && <li className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">{tr("No pending requests.")}</li>}
             {teamRequests.map((r, i) => (
               <li key={i} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
-                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold capitalize text-ink">{r.type}: {r.who}</span><span className="text-xs text-muted">{r.when}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">{tr(({ join: 'Join', leave: 'Leave', replace: 'Replace' } as Record<string, string>)[r.type] ?? r.type)}: {r.who}</span><span className="text-xs text-muted">{r.when}</span></span>
                 <StatusPill status={r.status === 'pending' ? 'Pending' : r.status === 'approved' ? 'Approved' : 'Rejected'} />
               </li>
             ))}
@@ -192,7 +192,7 @@ function Invitations({ list }: { list: TeamView['invitations'] }) {
       <ul className="mt-4 space-y-2.5">
         {invites.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
-            <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{tr("Invitation to team")} <span className="font-mono">{i.teamId}</span><span className="block text-xs font-normal text-muted">{ago(i.createdAt)}</span></span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{tr("Invitation to team")} <b>{i.teamName ?? '—'}</b><span className="block text-xs font-normal text-muted">{ago(i.createdAt)}</span></span>
             <button disabled={busy} className="btn-secondary px-3 py-2 text-xs" onClick={() => void run('POST', `/invitations/${i.id}/decline`, {}, tr("Invitation declined"))}>{tr("Decline")}</button>
             <button disabled={busy} className="btn-primary px-3 py-2 text-xs" onClick={() => void run('POST', `/invitations/${i.id}/accept`, {}, tr("You joined the team!"))}>{tr("Accept")}</button>
           </li>
@@ -243,8 +243,8 @@ function OfferCard({ kind, offers }: { kind: 'replacement' | 'waitlist'; offers:
   const { run } = useAct()
   const now = useNow(1000)
   const rep = offers.replacements[0]
-  const r = { teamName: rep?.teamName ?? '', track: rep?.track ?? '—', vacantRole: 'A member withdrew', leader: 'Team leader', members: '—' }
-  const waitlistOffer = { position: offers.waitlist?.position ?? '—', seat: 'Solo seat, you can join or form a team before the lock' }
+  const r = { teamName: rep?.teamName ?? '', track: rep?.track ?? '—', vacantRole: tr('A member withdrew') }
+  const waitlistOffer = { position: offers.waitlist?.position ?? '—', seat: tr('We add you to a team with a free seat, if there is one') }
   const isRep = kind === 'replacement'
   const [h, m, s] = countdown(isRep ? rep?.expiresAt : offers.waitlist?.offerExpiresAt, now).clock.split(':')
   const answer = (yes: boolean) => isRep
@@ -271,7 +271,7 @@ function OfferCard({ kind, offers }: { kind: 'replacement' | 'waitlist'; offers:
           ) : (
             <>
               <p className="text-muted">{tr("You were")} <b className="text-ink">#{waitlistOffer.position}</b> {tr("on the waitlist.")} {waitlistOffer.seat}.</p>
-              <InfoNote>{tr("Accept to get a confirmed seat. Then join or create a team, book an arrival slot and enroll your ID.")}</InfoNote>
+              <InfoNote>{tr("Accept to get a confirmed seat. If no team has a free seat, create or join one yourself. Then book an arrival slot.")}</InfoNote>
             </>
           )}
         </div>
@@ -282,7 +282,7 @@ function OfferCard({ kind, offers }: { kind: 'replacement' | 'waitlist'; offers:
       </div>
       <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-surface-2 px-6 py-4 sm:px-8">
         <button className="btn-secondary" onClick={() => confirm({ title: tr("Decline this offer?"), message: tr("We will offer the spot to the next person. You stay on the list for future openings."), confirmLabel: tr("Decline"), danger: true, reason: true, onConfirm: () => void answer(false) })}>{tr("Decline")}</button>
-        <button className="btn-primary" onClick={() => void answer(true)}>{tr("Accept")} {isRep ? tr("and join team") : 'seat'}</button>
+        <button className="btn-primary" onClick={() => void answer(true)}>{tr("Accept")} {isRep ? tr("and join team") : tr("seat")}</button>
       </div>
     </Card>
   )

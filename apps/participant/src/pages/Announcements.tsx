@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
-/** Message text, with links to this app made clickable (enrollment and check links). */
+/** Message text, with links to this app made clickable (invitations and check links). */
 const withLinks = (text: string) =>
   text.split(/(https?:\/\/\S+)/).map((part, i) =>
     part.startsWith(`${location.origin}/`) ? <a key={i} href={part} className="break-all font-semibold text-brand-600 hover:underline">{part}</a> : part,
@@ -38,7 +38,7 @@ export default function Announcements() {
 
       {filter === 'messages' ? (
         messages.items.length === 0 ? (
-          <Card><EmptyState icon={<Mail size={28} />} title={messages.isLoading ? tr("Loading…") : tr("No messages yet")} description={tr("Reminders, receipts and your ID link will show up here.")} /></Card>
+          <Card><EmptyState icon={<Mail size={28} />} title={messages.isLoading ? tr("Loading…") : tr("No messages yet")} description={tr("Reminders, receipts and invitations will show up here.")} /></Card>
         ) : (
           <div className="space-y-3">
             {messages.items.map((m) => (

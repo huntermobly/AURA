@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Check, GraduationCap, Search, UserPlus, X } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
 import { Tabs } from '../components/ui/Tabs'
@@ -8,6 +8,7 @@ import { Chip, Input, Toggle } from '../components/ui/Form'
 import { useAct, useP } from '../lib/data'
 import { useSession } from '../lib/session'
 import { useContent } from '../content'
+import { hasSkill, uniqueSkills } from '../lib/skills'
 import { tr } from '../i18n/strings'
 
 /** Community Connect: opt-in directory, connection requests, alumni (plan S13, M18). */
@@ -23,18 +24,18 @@ export default function Community() {
   const { data: all = [] } = useP<Person[]>('/community')
   const { data: conns = [] } = useP<Conn[]>('/connections')
   const listed = Boolean(me?.profile?.communityOptIn)
-  const directory = all.filter((d) => d.uid !== me?.uid).map((d) => ({ ...d, college: d.college ?? '', team: d.team ?? 'No team' }))
+  const directory = all.filter((d) => d.uid !== me?.uid).map((d) => ({ ...d, college: d.college ?? '', team: d.team }))
   const status = Object.fromEntries(conns.filter((c) => c.status !== 'declined').map((c) => [c.other.uid, c.status])) as Record<string, string>
-  const skills = Array.from(new Set(directory.flatMap((d) => d.skills)))
-  const people = useMemo(() => directory.filter((d) => (!q || `${d.name} ${d.college}`.toLowerCase().includes(q.toLowerCase())) && (!skill || d.skills.includes(skill))), [directory, q, skill])
-  const connections = conns.filter((c) => c.status === 'accepted').map((c) => ({ uid: c.other.uid, name: c.other.name ?? 'Participant', college: c.other.college ?? '' }))
-  const incomingRequests = conns.filter((c) => c.incoming && c.status === 'pending').map((c) => ({ id: c.id, uid: c.other.uid, name: c.other.name ?? 'Participant', college: c.other.college ?? '', skills: c.other.skills ?? [] }))
+  const skills = uniqueSkills(directory.flatMap((d) => d.skills))
+  const people = directory.filter((d) => (!q || `${d.name} ${d.college}`.toLowerCase().includes(q.toLowerCase())) && (!skill || hasSkill(d.skills, skill)))
+  const connections = conns.filter((c) => c.status === 'accepted').map((c) => ({ uid: c.other.uid, name: c.other.name ?? tr('Participant'), college: c.other.college ?? '' }))
+  const incomingRequests = conns.filter((c) => c.incoming && c.status === 'pending').map((c) => ({ id: c.id, uid: c.other.uid, name: c.other.name ?? tr('Participant'), college: c.other.college ?? '', skills: c.other.skills ?? [] }))
   const { alumni } = useContent()
-  const connect = (uid: string) => void run('POST', '/connections', { toUid: uid }, tr("Connection request sent"))
+  const connect = (uid: string) => void run<{ status: string }>('POST', '/connections', { toUid: uid }, (r) => (r.status === 'accepted' ? tr("Connected!") : tr("Connection request sent")))
   return (
     <div className="space-y-5">
       <PageHeader title={tr("Community")} subtitle={tr("Stay in touch with the people you met")} />
-      <Card className="p-5"><Toggle checked={listed} onChange={(v) => void run('PUT', '/community/opt-in', { enabled: v }, v ? tr("You’re in the directory") : tr("You’re hidden from the directory"))} label={tr("Show me in the participant directory")} description={tr("Others see your name, college, skills and team. Never your phone or email.")} /></Card>
+      <Card className="p-5"><Toggle checked={listed} onChange={(v) => void run('PUT', '/community/opt-in', { enabled: v }, v ? tr("You’re in the directory") : tr("You’re hidden from the directory"))} label={tr("Show me in the participant directory")} description={tr("Others see your name, college, skills and team. Never your email.")} /></Card>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'directory', label: tr("Directory"), count: directory.length }, { id: 'connections', label: tr("Connections"), count: connections.length + incomingRequests.length }, { id: 'alumni', label: tr("Alumni"), count: alumni.length }]} />
 
       {tab === 'directory' && (
@@ -47,7 +48,7 @@ export default function Community() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {people.map((p) => (
                 <Card key={p.uid} className="p-5">
-                  <div className="flex items-center gap-3"><Avatar name={p.name} size={46} /><div className="min-w-0"><p className="truncate font-bold text-ink">{p.name}</p><p className="truncate text-xs text-muted">{p.college}</p><p className="truncate text-xs text-faint">{p.team === 'No team' ? p.team : `${tr("Team")} ${p.team}`}</p></div></div>
+                  <div className="flex items-center gap-3"><Avatar name={p.name} size={46} /><div className="min-w-0"><p className="truncate font-bold text-ink">{p.name}</p><p className="truncate text-xs text-muted">{p.college}</p><p className="truncate text-xs text-faint">{p.team ? `${tr("Team")} ${p.team}` : tr("No team")}</p></div></div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{p.skills.map((s) => <span key={s} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{s}</span>)}</div>
                   <div className="mt-4">
                     {status[p.uid] === 'accepted' ? <Pill tone="green"><Check size={11} /> {tr("Connected")}</Pill>

@@ -24,7 +24,7 @@ export default function Mentors() {
   const { data, isLoading } = useMentors()
   const { data: room } = useRoom()
   const { run, busy } = useAct()
-  const mentors = (data?.mentors ?? []).map((x) => ({ ...x, expertise: x.tracks.join(' · ') || tr("All tracks"), track: x.tracks[0] ?? 'All tracks', company: 'Mentor' }))
+  const mentors = (data?.mentors ?? []).map((x) => ({ ...x, expertise: x.tracks.join(' · ') || tr("All tracks"), track: x.tracks[0] ?? tr('All tracks') }))
   const bookings = data?.bookings ?? []
   const allSlots = [...mentors.flatMap((x) => x.openSlots.map((sl) => ({ ...sl, mentorUid: x.uid }))), ...bookings]
   const mentorDays = Array.from(new Set(allSlots.sort((a, b) => a.startAt.localeCompare(b.startAt)).map((sl) => fmtDay(sl.startAt))))
@@ -43,7 +43,7 @@ export default function Mentors() {
   const now = useNow(60_000)
   const myBookings = bookings.map((b) => {
     const past = new Date(b.endAt).getTime() < now
-    return { id: b.id, mentor: b.mentorName ?? 'Mentor', expertise: b.topic ?? tr("General session"), when: `${fmtDay(b.startAt)}, ${fmtTime(b.startAt)} – ${fmtTime(b.endAt)}`, where: room?.mentorDesk ? `${tr("Mentor desk, Room")} ${room.name}` : tr("Mentor desk"), status: past ? 'done' : 'booked', reminder: tr("10 min before, in the app"), mine: b.bookedBy === me?.uid }
+    return { id: b.id, mentor: b.mentorName ?? tr('Mentor'), expertise: b.topic ?? tr("General session"), when: `${fmtDay(b.startAt)}, ${fmtTime(b.startAt)} – ${fmtTime(b.endAt)}`, where: room?.mentorDesk ? `${tr("Mentor desk, Room")} ${room.name}` : tr("Mentor desk"), status: past ? 'done' : 'booked', reminder: tr("10 min before, in the app"), mine: b.bookedBy === me?.uid }
   })
   const confirmBooking = async () => {
     const sl = book && slotAt(book.mentor, book.time)
@@ -121,7 +121,7 @@ export default function Mentors() {
             <CardHeader title={tr("Mentors for your track")} />
             <ul className="mt-3 space-y-3">
               {mentors.length === 0 && <li className="text-sm text-muted">{tr("Mentors will be listed here.")}</li>}
-              {mentors.map((x) => <li key={x.uid} className="flex items-center gap-3"><Avatar name={x.name} size={34} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{x.name}</p><p className="truncate text-xs text-muted">{x.company} · {x.expertise}</p></div><Pill tone="slate" dot={false}>{x.track}</Pill></li>)}
+              {mentors.map((x) => <li key={x.uid} className="flex items-center gap-3"><Avatar name={x.name} size={34} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{x.name}</p><p className="truncate text-xs text-muted">{x.expertise}</p></div><Pill tone="slate" dot={false}>{x.track}</Pill></li>)}
             </ul>
           </Card>
         </div>

@@ -37,9 +37,9 @@ export default function Results() {
   const leaderboard = (res.data?.leaderboard?.teams ?? []).map((t) => ({ rank: t.rank, team: t.teamName, track: t.track ?? '—', total: t.total, mine: t.teamId === res.data?.teamId }))
   const mine = leaderboard.find((r) => r.mine)
   const total = mine?.total ?? Object.values(myScores).reduce((a, b) => a + b, 0)
-  const team = { name: teamView?.team?.name ?? 'Your team', track: teamView?.team?.track ?? '' }
-  const judgeFeedback = judges.filter((j) => j.comment).map((j, i) => ({ judge: `Judge ${i + 1}`, text: j.comment! }))
-  const certificates = certs.map((c) => ({ id: c.id, type: c.type === 'winner' ? `${tr("Winner")}${c.rank ? ` · ${ordinal(c.rank)} place` : ''}` : c.type === 'mentor' ? tr("Mentor") : tr("Participation"), issued: fmtDate(c.issuedAt), url: c.downloadUrl }))
+  const team = { name: teamView?.team?.name ?? tr('Your team'), track: teamView?.team?.track ?? '' }
+  const judgeFeedback = judges.filter((j) => j.comment).map((j, i) => ({ judge: `${tr('Judge')} ${i + 1}`, text: j.comment! }))
+  const certificates = certs.map((c) => ({ id: c.id, type: c.type === 'winner' ? `${tr("Winner")}${c.rank ? ` · ${ordinal(c.rank)} ${tr('place')}` : ''}` : c.type === 'mentor' ? tr("Mentor") : tr("Participation"), issued: fmtDate(c.issuedAt), url: c.downloadUrl }))
   const main = certificates[0]
   const verifyUrl = (id: string) => `${location.origin}/api/public/certificates/${id}`
   const share = async () => {
@@ -57,7 +57,7 @@ export default function Results() {
         <Card className="flex flex-col items-center gap-5 px-6 py-12 text-center">
           <span className="grid h-16 w-16 place-items-center rounded-3xl bg-brand-50 text-brand-600"><EyeOff size={28} /></span>
           <div><h2 className="text-xl font-extrabold text-ink">{tr("Results aren’t published yet")}</h2><p className="mx-auto mt-1 max-w-md text-sm text-muted">{tr("Judging is in progress. Results are announced at the closing ceremony; we’ll notify you the moment they’re live.")}</p></div>
-          {!cd.passed && <Countdown parts={cd.clock.split(':').map((v, i) => [v, ['Hours', 'Minutes', 'Seconds'][i]] as [string, string])} />}
+          {!cd.passed && <Countdown parts={cd.clock.split(':').map((v, i) => [v, [tr('Hours'), tr('Minutes'), tr('Seconds')][i]] as [string, string])} />}
         </Card>
       ) : (
         <>
@@ -66,15 +66,15 @@ export default function Results() {
               <div className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-white/15" />
               <Trophy size={40} className="relative" />
               <p className="relative mt-4 text-sm font-semibold text-white/85">{team.name} {tr("finished")}</p>
-              <p className="relative text-5xl font-extrabold">{mine ? `${ordinal(mine.rank)} place` : '—'}</p>
-              <p className="relative mt-2 text-white/90">{tr("Overall score")} <b>{total.toFixed(1)}</b> / 100{team.track ? ` · ${team.track} track` : ''}</p>
+              <p className="relative text-5xl font-extrabold">{mine ? `${ordinal(mine.rank)} ${tr('place')}` : '—'}</p>
+              <p className="relative mt-2 text-white/90">{tr("Overall score")} <b>{total.toFixed(1)}</b> / 100{team.track ? ` · ${team.track}` : ''}</p>
               <div className="relative mt-5 flex flex-wrap gap-3">
                 <button className="keep-white inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-2.5 text-sm font-bold text-orange-600" onClick={() => download(main?.url)}><Download size={16} /> {tr("Certificate")}</button>
                 <button className="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold ring-1 ring-white/50 hover:bg-white/10" onClick={() => void share()}><Share2 size={16} /> {tr("Share")}</button>
               </div>
             </div>
             <Card className="p-6">
-              <CardHeader title={tr("Your scores")} subtitle={`${tr("Average of")} ${judges.length} judge${judges.length === 1 ? '' : 's'}${tr(", weighted by the rubric")}`} />
+              <CardHeader title={tr("Your scores")} subtitle={`${tr("Average of all judges, weighted by the rubric")} (${judges.length})`} />
               <ul className="mt-5 space-y-4">
                 {rubric.length === 0 && <li className="text-sm text-muted">{tr("No scores for your team.")}</li>}
                 {rubric.map((c) => {

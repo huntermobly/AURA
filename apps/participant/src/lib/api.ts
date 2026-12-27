@@ -1,8 +1,40 @@
-import { uploadProblem, type UploadFolder } from '@hackos/shared/local'
-import { auth } from '../firebase'
+import { uploadProblem, type UploadFolder } from '@aura/shared/local'
 
-// Calls the participant API (/api/p, proxied by Vite in dev) with the signed-in
-// user's Firebase ID token. Errors carry the server's message for the toast.
+// Calls the local server (proxied by Vite in dev) with this browser's sign-in
+// token. Errors carry the server's message for the toast.
+const TOKEN_KEY = 'aura-token'
+const listeners = new Set<() => void>()
+const stored = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+let token = stored()
+const setToken = (value: string | null) => {
+  token = value
+  listeners.forEach((f) => f())
+}
+// Signing in or out in another tab counts here too.
+window.addEventListener('storage', (e) => e.key === TOKEN_KEY && setToken(e.newValue))
+
+export const readToken = () => token
+export function saveToken(value: string | null) {
+  try {
+    if (value) localStorage.setItem(TOKEN_KEY, value)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // storage blocked: signed in for this tab only
+  }
+  setToken(value)
+}
+export function onTokenChange(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string, readonly details?: unknown) {
@@ -13,19 +45,30 @@ export class ApiError extends Error {
 
 export const OFFLINE_MESSAGE = 'The local server isn’t answering. Check that pnpm dev is running.'
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
-  const token = options.token ?? (await auth.currentUser?.getIdToken())
-  const res = await send(`/api/p${path}`, {
+interface Options {
+  method?: string
+  body?: unknown
+}
+/** A participant route (/api/p). */
+export const api = <T>(path: string, options?: Options) => call<T>(`/api/p${path}`, options)
+/** A sign-in route (/api/auth). */
+export const authApi = <T>(path: string, options?: Options) => call<T>(`/api/auth${path}`, options)
+
+async function call<T>(url: string, options: Options = {}): Promise<T> {
+  const used = token
+  const res = await send(url, {
     method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
     headers: {
       Accept: 'application/json',
       ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(used ? { Authorization: `Bearer ${used}` } : {}),
     },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
   const data = res.status === 204 ? undefined : await res.json().catch(() => undefined)
   if (!res.ok) {
+    // This sign-in has ended (signed out elsewhere, or too old).
+    if (res.status === 401 && used && used === token) saveToken(null)
     const e = data as { message?: string; error?: string; details?: unknown } | undefined
     throw new ApiError(e?.message ?? `Request failed (${res.status})`, res.status, e?.error, e?.details)
   }
@@ -50,7 +93,6 @@ export async function uploadFile(folder: UploadFolder, file: Blob, onProgress?: 
   const name = file instanceof File ? file.name : `file.${EXTENSION[file.type] ?? 'bin'}`
   const problem = uploadProblem(folder, name, file.size)
   if (problem) throw new Error(problem)
-  const token = await auth.currentUser?.getIdToken()
   return new Promise((resolve, reject) => {
     // XMLHttpRequest, because fetch can't report upload progress.
     const xhr = new XMLHttpRequest()

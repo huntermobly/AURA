@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, Link2Off, LogOut, Moon, RefreshCw, Smartphone, Sun } from 'lucide-react'
+import { Camera, LogOut, Moon, Pencil, Sun } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
 import { Avatar, GithubIcon } from '../components/ui/Misc'
 import { Pill } from '../components/ui/Badge'
@@ -10,9 +10,7 @@ import { useSession } from '../lib/session'
 import { useAct, useEventInfo } from '../lib/data'
 import { errorText, uploadFile } from '../lib/api'
 import { toast } from '../lib/toast'
-import { fmtDT } from '../lib/format'
-import { useQuery } from '@tanstack/react-query'
-import { loadId } from '../device-id'
+import { SKILLS, hasSkill, toggleSkill } from '../lib/skills'
 import { useTheme } from '../lib/theme'
 import { useLang } from '../i18n/strings'
 import { useUI } from '../context/UIContext'
@@ -28,10 +26,10 @@ const prefs = [
 ]
 const channels = ['App'] as const
 
-/** Edit profile, notification preferences, GitHub, theme/language, reissue ID, sign out (plan S14). */
+/** Edit profile, notification preferences, GitHub, theme/language, sign out (plan S14). */
 export default function Profile() {
   const navigate = useNavigate()
-  const { confirm } = useUI()
+  const { prompt } = useUI()
   const { theme, setTheme } = useTheme()
   const { lang, setLang } = useLang()
   const config = useConfig()
@@ -40,13 +38,11 @@ export default function Profile() {
   const { run, busy } = useAct()
   const p = me?.profile ?? {}
   const reg = me?.registration
-  const device = useQuery({ queryKey: ['device-id'], queryFn: async () => (await loadId()) ?? null, networkMode: 'always' })
-  const saved = device.data && device.data.credential.payload.participantId === me?.uid ? device.data : null
+
   const [form, setForm] = useState({ name: config.studentName, college: config.college, year: String(config.year), city: config.city, email: config.studentEmail, track: config.track, githubUsername: config.githubUsername })
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
   const [skills, setSkills] = useState<string[]>(p.skills ?? [])
-  const baseSkills = ['React', 'TypeScript', 'Python', 'ML', 'UI design', 'Figma', 'Firebase', 'Node', 'Go', 'Flutter']
-  const skillChips = [...baseSkills, ...skills.filter((s) => !baseSkills.includes(s))]
+  const skillChips = [...SKILLS, ...skills.filter((s) => !hasSkill(SKILLS, s))]
   const stored = p.notifications ?? {}
   // Everything is on until the person turns it off (the server sends when a preference is missing).
   const [matrix, setMatrix] = useState<Record<string, string[]>>(() => Object.fromEntries(prefs.map((x) => [x.id, channels.filter((c) => stored[`${x.id}_${c}`] !== false)])))
@@ -71,7 +67,7 @@ export default function Profile() {
   const eligibility = reg?.eligibility?.result
   return (
     <div className="space-y-5">
-      <PageHeader title={tr("Profile & Settings")} subtitle={tr("Your details, notifications and devices")} actions={<button disabled={busy} className="btn-primary" onClick={save}>{tr("Save changes")}</button>} />
+      <PageHeader title={tr("Profile & Settings")} subtitle={tr("Your details and notifications")} actions={<button disabled={busy} className="btn-primary" onClick={save}>{tr("Save changes")}</button>} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card className="p-6">
@@ -84,12 +80,11 @@ export default function Profile() {
               <Field label={tr("College")}><Input value={form.college} onChange={set('college')} /></Field>
               <Field label={tr("Year")}><Select value={form.year} onChange={set('year')}>{[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>{y === 5 ? tr("Postgraduate") : `${tr("Year")} ${y}`}</option>)}</Select></Field>
               <Field label={tr("City")}><Input value={form.city} onChange={set('city')} /></Field>
-              <Field label={tr("Phone number")} hint={tr("The number you sign in with.")}><Input value={config.studentPhone} disabled /></Field>
-              <Field label={tr("Email")}><Input type="email" value={form.email} onChange={set('email')} /></Field>
+              <Field label={tr("Email")} className="sm:col-span-2" hint={tr("You sign in with this email.")}><Input type="email" value={form.email} onChange={set('email')} /></Field>
               <Field label={tr("Preferred track")} className="sm:col-span-2" hint={reg?.teamId ? tr("Your track follows your team.") : undefined}><Select value={form.track} disabled={Boolean(reg?.teamId)} onChange={set('track')}>{(event?.tracks ?? []).map((t) => <option key={t}>{t}</option>)}</Select></Field>
             </div>
             <p className="label mt-5">{tr("Skills")}</p>
-            <div className="flex flex-wrap gap-2">{skillChips.map((s) => <Chip key={s} active={skills.includes(s)} onClick={() => setSkills(skills.includes(s) ? skills.filter((x) => x !== s) : [...skills, s])}>{s}</Chip>)}</div>
+            <div className="flex flex-wrap gap-2">{skillChips.map((s) => <Chip key={s} active={hasSkill(skills, s)} onClick={() => setSkills(toggleSkill(skills, s))}>{s}</Chip>)}</div>
           </Card>
 
           <Card className="overflow-hidden">
@@ -127,13 +122,8 @@ export default function Profile() {
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#141a46] text-white"><GithubIcon size={20} /></span>
               <div className="min-w-0 flex-1">{form.githubUsername ? <p className="font-semibold text-ink">@{form.githubUsername}</p> : <p className="font-semibold text-muted">{tr("Not set yet")}</p>}</div>
-              <button className="btn-ghost px-2 text-xs text-rose-600" onClick={() => { const v = window.prompt('GitHub username', form.githubUsername)?.trim(); if (v !== undefined) { setForm({ ...form, githubUsername: v }); void run('PUT', '/profile', { githubUsername: v }, tr("GitHub updated")) } }}><Link2Off size={14} /> {tr("Change")}</button>
+              <button className="btn-ghost px-2 text-xs" onClick={() => prompt({ title: tr("GitHub username"), label: tr("GitHub username"), initial: form.githubUsername, allowEmpty: true, onSubmit: (v) => { setForm({ ...form, githubUsername: v }); void run('PUT', '/profile', { githubUsername: v }, tr("GitHub updated")) } })}><Pencil size={14} /> {tr("Change")}</button>
             </div>
-          </Card>
-          <Card className="p-6">
-            <CardHeader title={tr("My ID device")} />
-            <div className="mt-4 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><Smartphone size={19} /></span><div className="flex-1"><p className="font-semibold text-ink">{saved ? tr("This phone") : reg?.enrollment?.status === 'enrolled' ? tr("Another phone") : tr("No device yet")}</p><p className="text-xs text-muted">{saved ? `${tr("Enrolled")} ${fmtDT(saved.credential.payload.issuedAt)}` : tr("Enroll on the My ID page")}</p></div>{reg?.enrollment?.status === 'enrolled' ? <Pill tone="green">{tr("Active")}</Pill> : reg?.enrollment?.status === 'revoked' ? <Pill tone="rose">{tr("Revoked")}</Pill> : <Pill tone="slate">{tr("Not enrolled")}</Pill>}</div>
-            <button className="btn-secondary mt-4 w-full" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("Use this if your phone was lost or changed. A new enrollment link appears under Announcements → Messages and this phone stops working as your ID."), confirmLabel: tr("Reissue ID"), danger: true, reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), onConfirm: (reason) => void run('POST', '/id/reissue', { reason }, tr("Your new enrollment link is under Announcements → Messages")) })}><RefreshCw size={15} /> {tr("Reissue ID (phone changed)")}</button>
           </Card>
           <Card className="p-6">
             <CardHeader title={tr("Account")} />

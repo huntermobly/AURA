@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BedDouble, CalendarClock, ChevronRight, Clock, DoorOpen, FileUp, IdCard, MapPin, Megaphone, Route, Siren, UsersRound } from 'lucide-react'
+import { ArrowRight, BedDouble, CalendarClock, ChevronRight, Clock, DoorOpen, FileUp, MapPin, Megaphone, Route, Siren, UsersRound } from 'lucide-react'
 import { Card, CardHeader } from '../components/ui/Card'
 import { IconTile, type Tone } from '../components/ui/IconTile'
 import { Avatar } from '../components/ui/Misc'
@@ -46,15 +46,14 @@ export default function Home() {
   ]
   const upcomingDay = schedule.find((s) => new Date(s.endAt).getTime() > now)?.day ?? schedule[0]?.day
   const upcoming = schedule.filter((s) => s.day === upcomingDay && new Date(s.endAt).getTime() > now).slice(0, 4)
-  const enrolled = reg?.enrollment?.status === 'enrolled'
-  const notEnrolled = (team?.members ?? []).filter((m) => !m.isMe && m.enrollment !== 'enrolled')
+
   const next = (() => {
     const s = reg?.status
     if (s === 'flagged' || s === 'rejected') return { title: s === 'flagged' ? tr("Your registration is being reviewed") : tr("Your registration needs attention"), body: reg?.eligibility?.reason ?? tr("Open the Event page to see why and what to do."), to: '/event', cta: tr("See details") }
     if (!team) return { title: tr("Find your team"), body: `${tr("Teams have")} ${event?.teamMin ?? 2}–${event?.teamMax ?? 4} ${tr("members. Create one, join with a code, or let us suggest teammates.")}`, to: '/team', cta: tr("Go to Team") }
     if (!slot) return { title: tr("Book your arrival slot"), body: tr("Pick when you’ll reach the gate so the queue stays short. Your room is assigned after you book."), to: '/journey', cta: tr("Book a slot") }
-    if (!enrolled) return { title: tr("Enroll your ID on this phone"), body: tr("Your digital ID works offline at the gate. Enroll it on the phone you’ll carry."), to: '/my-id', cta: tr("Enroll now") }
-    if (!reg?.checkedInAt) return { title: `${tr("Check in at the gate on")} ${fmtDay(slot.startAt)}`, body: tr("Your ID is enrolled on this phone. At the gate, scan the volunteer’s QR and show your response QR. It works even in airplane mode."), to: '/my-id', cta: tr("Practice check-in") }
+
+    if (!reg?.checkedInAt) return { title: `${tr("Check in at the gate on")} ${fmtDay(slot.startAt)}`, body: tr("Tell the volunteer at the gate your name. They check you in and show you to your room."), to: '/journey', cta: tr("See my slot and room") }
     if (!submission?.current && !submission?.locked) return { title: `${tr("Submit before")} ${fmtDT(submission?.deadline ?? event?.deadlines.submission)}`, body: tr("Upload your deck, demo video and repository. You can resubmit until the deadline."), to: '/submission', cta: tr("Open Submission") }
     return { title: event?.resultsPublishedAt ? tr("Results are out!") : tr("Results are coming"), body: event?.resultsPublishedAt ? tr("See the leaderboard, your scores and certificates.") : tr("Judging is under way. We’ll notify you when results are published."), to: '/results', cta: tr("Open Results") }
   })()
@@ -67,7 +66,7 @@ export default function Home() {
         </div>
         <div className="flex gap-3">
           <Link to="/event" className="btn-secondary">{tr("Event page")}</Link>
-          <Link to="/my-id" className="btn-primary"><IdCard size={17} /> {tr("Open My ID")}</Link>
+          <Link to="/journey" className="btn-primary"><Route size={17} /> {tr("Travel details")}</Link>
         </div>
       </div>
 
@@ -86,7 +85,7 @@ export default function Home() {
           </div>
           <div className="relative mt-6 flex flex-wrap gap-3">
             <Link to={next.to} className="keep-white inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-2.5 text-sm font-bold text-brand-700 shadow-soft transition hover:brightness-95">{next.cta} <ArrowRight size={16} /></Link>
-            <Link to="/journey" className="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/10">{tr("Travel details")}</Link>
+            <Link to="/schedule" className="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/10">{tr("Full schedule")}</Link>
           </div>
         </div>
 
@@ -97,7 +96,7 @@ export default function Home() {
             <Countdown parts={[[config.countdown.days, tr("Days")], [config.countdown.hours, tr("Hours")], [config.countdown.minutes, tr("Minutes")]]} />
           </div>
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
-            <div className="rounded-xl bg-surface-2 px-3 py-2"><p className="text-muted">{tr("Problems released")}</p><p className="font-bold text-ink">{fmtDT(event?.rounds[0]?.startAt ?? event?.startAt)}</p></div>
+            <div className="rounded-xl bg-surface-2 px-3 py-2"><p className="text-muted">{tr("Problems released")}</p><p className="font-bold text-ink">{event?.problemsReleaseAt ? fmtDT(event.problemsReleaseAt) : tr("Not announced yet")}</p></div>
             <div className="rounded-xl bg-surface-2 px-3 py-2"><p className="text-muted">{tr("Submissions close")}</p><p className="font-bold text-ink">{fmtDT(event?.deadlines.submission)}</p></div>
           </div>
         </Card>
@@ -167,14 +166,13 @@ export default function Home() {
             <IconTile icon={UsersRound} tone="indigo" size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-bold text-ink">{team?.name ?? tr("Create or join a team")}</span>
-              <span className="block text-xs text-muted">{team ? `${team.track ?? config.track} · ${team.members.length} members` : `${tr("Teams of")} ${event?.teamMin ?? 2}–${event?.teamMax ?? 4}`}</span>
+              <span className="block text-xs text-muted">{team ? `${team.track ?? config.track} · ${team.members.length} ${tr("members")}` : `${tr("Teams of")} ${event?.teamMin ?? 2}–${event?.teamMax ?? 4}`}</span>
             </span>
             <ChevronRight size={16} className="text-faint" />
           </Link>
           {team && <div className="mt-4 flex -space-x-2">
             {team.members.map((m) => <Avatar key={m.uid} name={m.name ?? '?'} src={m.photoUrl} size={36} className="ring-2 ring-white dark:ring-[#161a38]" />)}
           </div>}
-          {notEnrolled.length > 0 && <p className="mt-3 text-xs text-amber-700"><b>{notEnrolled.map((m) => m.name?.split(' ')[0]).join(', ')}</b> {notEnrolled.length === 1 ? tr("hasn’t") : tr("haven’t")} {tr("enrolled their ID yet.")}{event ? ` ${tr("Remind them before")} ${fmtDay(event.startAt)}.` : ''}</p>}
           <Link to="/journey" className="mt-4 flex items-center gap-3 rounded-2xl border border-line p-3 text-sm font-semibold text-ink-2 transition hover:bg-brand-50"><Route size={17} className="text-brand-500" /> {circles.length} {tr("travel circle")}{circles.length === 1 ? '' : 's'}</Link>
         </Card>
       </div>

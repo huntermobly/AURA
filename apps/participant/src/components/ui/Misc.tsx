@@ -1,5 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import QRCode from 'qrcode'
+import { useId, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { tr } from '../../i18n/strings'
@@ -99,39 +98,3 @@ export function Progress({ value, className, tone = 'brand' }: { value: number; 
   )
 }
 
-/** A scannable QR code for `value`, drawn in the design's colours. */
-export function QR({ value, size = 140 }: { value: string; size?: number }) {
-  const [svg, setSvg] = useState('')
-  useEffect(() => {
-    let live = true
-    void QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#141a46', light: '#ffffff' } }).then((x) => live && setSvg(x))
-    return () => { live = false }
-  }, [value])
-  return <div style={{ width: size, height: size }} className="keep-white overflow-hidden rounded-lg bg-white [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-}
-
-/** Placeholder QR pattern (deterministic, not scannable) */
-export function FakeQR({ size = 140, seed = 7 }: { size?: number; seed?: number }) {
-  const n = 21
-  const cells: boolean[] = []
-  let x = seed * 9301 + 49297
-  for (let i = 0; i < n * n; i++) { x = (x * 9301 + 49297) % 233280; cells.push(x / 233280 > 0.52) }
-  const finder = (r: number, c: number) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7)
-  const cs = size / n
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="keep-white rounded-lg bg-white">
-      {cells.map((on, i) => {
-        const r = Math.floor(i / n), c = i % n
-        if (finder(r, c)) return null
-        return on ? <rect key={i} x={c * cs} y={r * cs} width={cs} height={cs} fill="#141a46" /> : null
-      })}
-      {[[0, 0], [0, n - 7], [n - 7, 0]].map(([r, c]) => (
-        <g key={`${r}-${c}`}>
-          <rect x={c * cs} y={r * cs} width={7 * cs} height={7 * cs} fill="#141a46" rx={cs} />
-          <rect x={(c + 1) * cs} y={(r + 1) * cs} width={5 * cs} height={5 * cs} fill="#fff" rx={cs * 0.6} />
-          <rect x={(c + 2) * cs} y={(r + 2) * cs} width={3 * cs} height={3 * cs} fill="#5048e5" rx={cs * 0.4} />
-        </g>
-      ))}
-    </svg>
-  )
-}

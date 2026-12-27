@@ -52,7 +52,7 @@ function StatusCard({ state }: { state: RegState }) {
     )
   }
   const v = {
-    eligible: { icon: BadgeCheck, tone: 'green' as const, title: tr("You’re eligible!"), pill: tr("Eligible"), body: reason || tr("All checks passed."), next: tr("Next: your team is locked. Book your arrival slot and enroll your ID."), ring: 'ring-emerald-200' },
+    eligible: { icon: BadgeCheck, tone: 'green' as const, title: tr("You’re eligible!"), pill: tr("Eligible"), body: reason || tr("All checks passed."), next: tr("Next: join a team and book your arrival slot."), ring: 'ring-emerald-200' },
     flagged: { icon: CircleAlert, tone: 'amber' as const, title: tr("Your registration needs a quick review"), pill: tr("Flagged for review"), body: reason || tr("An organizer will check your registration by hand. This usually takes less than a day."), next: tr("What to do: upload your college ID card so the organizer can approve you faster."), ring: 'ring-amber-200' },
     rejected: { icon: CircleX, tone: 'rose' as const, title: tr("You’re not eligible for this event"), pill: tr("Rejected"), body: reason || tr("Your profile doesn’t match this event’s eligibility rules."), next: tr("If this is a mistake, fix your year of study in your profile and ask for a re-check."), ring: 'ring-rose-200' },
   }[state]
@@ -65,7 +65,7 @@ function StatusCard({ state }: { state: RegState }) {
           <p className="mt-1.5 text-sm text-muted"><b className="text-ink-2">{tr("Reason:")}</b> {v.body}</p>
           <div className="mt-3"><InfoNote tone={v.tone === 'green' ? 'green' : v.tone}>{v.next}</InfoNote></div>
           <div className="mt-4 flex flex-wrap gap-3">
-            {state === 'eligible' && <><Link to="/journey" className="btn-primary">{tr("Book arrival slot")}</Link><Link to="/my-id" className="btn-secondary">{tr("My ID")}</Link></>}
+            {state === 'eligible' && <><Link to="/journey" className="btn-primary">{tr("Book arrival slot")}</Link><Link to="/team" className="btn-secondary">{tr("Team")}</Link></>}
             {state === 'flagged' && <><button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {tr("Upload college ID")}</button><input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => void uploadId(e.target.files?.[0])} /><button className="btn-secondary" onClick={() => confirm({ title: tr("Message organizers"), message: tr("They read it when they review your registration."), confirmLabel: tr("Send"), reason: true, reasonRequired: true, reasonLabel: tr("Your message"), onConfirm: (text) => void run('POST', '/registration/recheck', { reason: text ?? '' }, tr("Question sent to the organizers")) })}>{tr("Message organizers")}</button></>}
             {state === 'rejected' && <><Link to="/profile" className="btn-primary">{tr("Edit profile")}</Link><button className="btn-secondary" onClick={() => confirm({ title: tr("Ask for a re-check?"), message: tr("An organizer will review your registration again. Tell them what changed."), confirmLabel: tr("Send request"), reason: true, reasonRequired: true, reasonLabel: tr("What changed?"), reasonPlaceholder: tr("e.g. I updated my year of study, I am in year 4"), onConfirm: (why) => void run('POST', '/registration/recheck', { reason: why ?? '' }, tr("Re-check requested")) })}>{tr("Ask for a re-check")}</button></>}
           </div>
@@ -85,7 +85,7 @@ export default function EventPage() {
   const r = who?.registration
   const result = r?.eligibility?.result
   const state: RegState = !r ? 'not_registered' : result === 'rejected' || r.status === 'rejected' ? 'rejected' : result === 'flagged' || r.status === 'flagged' ? 'flagged' : 'eligible'
-  const me = { uid: who?.uid ?? '', track: r?.track ?? '', registeredAt: fmtDate(r?.registeredAt) }
+  const me = { track: r?.track ?? '', registeredAt: fmtDate(r?.registeredAt) }
   const rules = e?.eligibilityRules ?? {}
   const event = {
     name: e?.name ?? config.eventName,
@@ -98,9 +98,9 @@ export default function EventPage() {
     deadlines: { teamLock: fmtDT(e?.deadlines.teamLock) },
     prizes: content.prizes,
     eligibility: [
-      rules.allowedYears?.length ? `Students in year ${rules.allowedYears.join(', ')}` : 'Students of any year',
-      rules.allowedColleges?.length ? `Colleges: ${rules.allowedColleges.slice(0, 6).join(', ')}${rules.allowedColleges.length > 6 ? '…' : ''}` : 'Open to all colleges',
-      `Teams of ${e?.teamMin ?? 2} to ${e?.teamMax ?? 4} people`,
+      rules.allowedYears?.length ? `${tr('Students in:')} ${rules.allowedYears.map((y) => (y === 5 ? tr('Postgraduate') : `${tr('Year')} ${y}`)).join(', ')}` : tr('Students of any year'),
+      rules.allowedColleges?.length ? `${tr('Colleges:')} ${rules.allowedColleges.slice(0, 6).join(', ')}${rules.allowedColleges.length > 6 ? '…' : ''}` : tr('Open to all colleges'),
+      `${tr('Teams of')} ${e?.teamMin ?? 2}–${e?.teamMax ?? 4}`,
       ...content.rules,
     ],
     timeline: timelineOf(e),
@@ -126,7 +126,7 @@ export default function EventPage() {
         <div className="relative mt-5 flex flex-wrap gap-2 text-sm">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-white/25"><CalendarDays size={15} /> {event.dates}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-white/25"><MapPin size={15} /> {event.venue}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-white/25"><Globe size={15} /> {event.mode}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-white/25"><Globe size={15} /> {tr(event.mode)}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 ring-1 ring-white/25"><UsersRound size={15} /> {tr("Teams of")} {event.teamMin}–{event.teamMax}</span>
         </div>
       </div>
@@ -134,7 +134,7 @@ export default function EventPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card className="p-6">
-            <CardHeader title={tr("Tracks")} subtitle={`${tr("Problem statements unlock on")} ${fmtDT(e?.rounds[0]?.startAt ?? e?.startAt)}`} />
+            <CardHeader title={tr("Tracks")} subtitle={e?.problemsReleaseAt ? `${tr("Problem statements unlock on")} ${fmtDT(e.problemsReleaseAt)}` : undefined} />
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {event.tracks.map((t) => (
                 <div key={t} className={cn('rounded-2xl border p-4', t === me.track ? 'border-brand-300 bg-brand-50' : 'border-line')}>
@@ -180,10 +180,10 @@ export default function EventPage() {
           <Card className="p-6">
             <CardHeader title={tr("My registration")} />
             <div className="mt-2 divide-y divide-line">
-              <KV k="Registered on" v={me.registeredAt} />
-              <KV k="Participant ID" v={<span className="font-mono text-[13px]">{me.uid}</span>} />
-              <KV k="Track" v={me.track} />
-              <KV k="Team lock" v={<span className="inline-flex items-center gap-1"><Clock size={13} /> {event.deadlines.teamLock}</span>} />
+              <KV k={tr("Registered on")} v={me.registeredAt} />
+              <KV k={tr("Checked in")} v={r?.checkedInAt ? fmtDT(r.checkedInAt) : tr("Not yet")} />
+              <KV k={tr("Track")} v={me.track} />
+              <KV k={tr("Team lock")} v={<span className="inline-flex items-center gap-1"><Clock size={13} /> {event.deadlines.teamLock}</span>} />
             </div>
           </Card>
           <Card className="p-6">

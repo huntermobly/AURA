@@ -78,7 +78,7 @@ html.dark .shadow-card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -14
 html.dark .shadow-pop { box-shadow: 0 24px 60px -18px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.06); }
 html.dark .shadow-soft { box-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.6); }
 
-/* toggle knobs and QR codes stay white */
+/* toggle knobs and the venue map stay white */
 html.dark .keep-white { background-color: #fff; }
 
 /* white-with-opacity on gradient cards must stay white in dark mode */

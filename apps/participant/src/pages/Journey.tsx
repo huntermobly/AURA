@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BedDouble, Bus, Car, CheckCircle2, Clock, DoorOpen, LogOut, MapPin, Map as MapIcon, Send, UsersRound } from 'lucide-react'
+import { ArrowRight, BedDouble, Bus, Car, CheckCircle2, Clock, LogOut, MapPin, Map as MapIcon, Send, UsersRound } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
 import { Tabs } from '../components/ui/Tabs'
 import { Avatar, EmptyState, Progress } from '../components/ui/Misc'
@@ -35,7 +35,8 @@ function TravelPlan({ plan, circles }: { plan: TravelRow | null; circles: number
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
   const save = async () => {
     if (!form.city.trim() || !form.departAt || !form.arriveAt) return toast(tr("Fill in city, departure and arrival"), { kind: 'error' })
-    const r = await run<{ circleId: string | null }>('PUT', '/travel', { city: form.city.trim(), route: form.route.trim() || `${form.city.trim()} → venue`, mode: form.mode.toLowerCase(), departAt: new Date(form.departAt).toISOString(), arriveAt: new Date(form.arriveAt).toISOString(), carpool }, (x) => (x.circleId ? 'Saved. You’re in a travel circle!' : 'Travel plan saved'))
+    if (form.arriveAt <= form.departAt) return toast(tr("You must arrive after you depart"), { kind: 'error' })
+    const r = await run<{ circleId: string | null }>('PUT', '/travel', { city: form.city.trim(), route: form.route.trim() || `${form.city.trim()} → venue`, mode: form.mode.toLowerCase(), departAt: new Date(form.departAt).toISOString(), arriveAt: new Date(form.arriveAt).toISOString(), carpool }, (x) => (x.circleId ? tr('Saved. You’re in a travel circle!') : tr('Travel plan saved')))
     return r
   }
   return (
@@ -63,7 +64,7 @@ function TravelPlan({ plan, circles }: { plan: TravelRow | null; circles: number
           </div>
           <p className="mt-4 text-center text-xs text-muted">{fmtDay(plan.departAt)} · {duration(plan.departAt, plan.arriveAt)}</p></>}
         </Card>
-        <InfoNote icon={<UsersRound size={15} />}>{tr("You’re in")} <b>{circles} {tr("travel circle")}{circles === 1 ? '' : 's'}</b>{tr(". Circles are updated every time you save and once an hour.")}</InfoNote>
+        <InfoNote icon={<UsersRound size={15} />}>{tr("You’re in")} <b>{circles} {tr("travel circle")}{circles === 1 ? '' : 's'}</b>{tr(". Circles are updated every time you save and every 30 minutes.")}</InfoNote>
       </div>
     </div>
   )
@@ -72,7 +73,7 @@ function TravelPlan({ plan, circles }: { plan: TravelRow | null; circles: number
 type Msg = { id: string; uid: string; name?: string; text: string; createdAt: string; mine: boolean }
 
 function Circles({ circles }: { circles: CircleRow[] }) {
-  const { confirm } = useUI()
+  const { confirm, prompt } = useUI()
   const { run, busy } = useAct()
   const [picked, setSel] = useState<string>()
   const [msg, setMsg] = useState('')
@@ -81,14 +82,13 @@ function Circles({ circles }: { circles: CircleRow[] }) {
   const { data: circleMessages = [] } = useP<Msg[]>(c ? `/circles/${c.id}/messages` : null, { refetchInterval: 15_000 })
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [circleMessages.length])
-  const names = (x: CircleRow) => x.memberDetails.map((m) => m.name ?? 'Member')
+  const names = (x: CircleRow) => x.memberDetails.map((m) => m.name ?? tr('Member'))
   const send = async () => {
     if (!c || !msg.trim()) return
     if (await run('POST', `/circles/${c.id}/messages`, { text: msg.trim() })) setMsg('')
   }
   const editMeetup = () => {
-    const v = window.prompt('Suggest a meetup point', c?.meetupPoint ?? '')?.trim()
-    if (v && c) void run('PATCH', `/circles/${c.id}`, { meetupPoint: v }, tr("Meetup point updated"))
+    if (c) prompt({ title: tr("Suggest a meetup point"), label: tr("Meetup point"), initial: c.meetupPoint, onSubmit: (v) => void run('PATCH', `/circles/${c.id}`, { meetupPoint: v }, tr("Meetup point updated")) })
   }
   if (!c) return <Card><EmptyState icon={<UsersRound size={28} />} title={tr("No travel circle yet")} description={tr("Save your travel plan and we’ll group you with people from nearby cities arriving around the same time.")} action={<button disabled={busy} className="btn-primary" onClick={() => void run<{ groups: number }>('POST', '/circles/rematch', {}, tr("Circles refreshed"))}>{tr("Find circles")}</button>} /></Card>
   return (
@@ -149,7 +149,7 @@ function Slots({ booked }: { booked?: string }) {
   const arrivalSlots = data.map(slotView)
   const [picked, setSelected] = useState<string>()
   const selected = picked ?? booked ?? arrivalSlots.find((s) => s.booked < s.capacity)?.id ?? ''
-  const book = () => run<{ room: { roomId: string; seat: string } | null }>('POST', `/slots/${selected}/book`, {}, (r) => (r.room ? `Slot booked · seat ${seatNo(r.room.seat)}` : 'Slot booked'))
+  const book = () => run<{ room: { roomId: string; seat: string } | null }>('POST', `/slots/${selected}/book`, {}, (r) => (r.room ? `${tr('Slot booked · seat')} ${seatNo(r.room.seat)}` : tr('Slot booked')))
   if (!isLoading && !arrivalSlots.length) return <Card><EmptyState icon={<Clock size={28} />} title={tr("Arrival slots aren’t open yet")} description={tr("Organizers open them before the event. Check back here.")} /></Card>
   return (
     <div className="space-y-5">
@@ -165,7 +165,7 @@ function Slots({ booked }: { booked?: string }) {
               <p className="text-xs font-semibold text-muted">{s.date}</p>
               <p className="mt-0.5 text-xl font-extrabold text-ink">{s.time}</p>
               <Progress value={pct} tone={full ? 'rose' : pct > 85 ? 'amber' : 'green'} className="mt-4" />
-              <p className={cn('mt-2 text-sm font-semibold', full ? 'text-rose-600' : left < 15 ? 'text-amber-600' : 'text-emerald-600')}>{full ? tr("Full") : `${left} of ${s.capacity} ${tr("places left")}`}</p>
+              <p className={cn('mt-2 text-sm font-semibold', full ? 'text-rose-600' : left < 15 ? 'text-amber-600' : 'text-emerald-600')}>{full ? tr("Full") : `${left} / ${s.capacity} ${tr("places left")}`}</p>
             </button>
           )
         })}
@@ -203,12 +203,12 @@ function Room() {
           <Card className="p-6">
             <CardHeader title={tr("Good to know")} />
             <ul className="mt-4 space-y-3 text-sm text-ink-2">
-              <li className="flex gap-2.5"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("Shown on your ID card and to the volunteer at check-in.")}</li>
+              <li className="flex gap-2.5"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("The volunteer at the gate sees it when you check in.")}</li>
               <li className="flex gap-2.5"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("If rooms are rebalanced after your slot, we’ll message you the new room.")}</li>
             </ul>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link to="/event-day?tab=map" className="btn-secondary"><MapIcon size={16} /> {tr("Venue map")}</Link>
-              <Link to="/my-id" className="btn-primary"><DoorOpen size={16} /> {tr("Show on ID")}</Link>
+
             </div>
           </Card>
         </div>
@@ -231,9 +231,9 @@ export default function Journey() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { icon: Bus, tone: 'indigo' as const, label: tr("Travel plan"), v: plan ? `${tr("Saved ·")} ${plan.mode[0].toUpperCase()}${plan.mode.slice(1)}` : tr("Not saved") },
-          { icon: UsersRound, tone: 'violet' as const, label: tr("Circles"), v: `${circles.length} joined` },
+          { icon: UsersRound, tone: 'violet' as const, label: tr("Circles"), v: `${circles.length} ${tr("joined")}` },
           { icon: Clock, tone: 'teal' as const, label: tr("Arrival slot"), v: mySlot ? `${fmtDay(mySlot.startAt)} · ${fmtTime(mySlot.startAt)}` : tr("Not booked") },
-          { icon: BedDouble, tone: 'pink' as const, label: tr("Room"), v: room ? `${room.name}${room.seat ? ` · Seat ${seatNo(room.seat)}` : ''}` : tr("Not allotted") },
+          { icon: BedDouble, tone: 'pink' as const, label: tr("Room"), v: room ? `${room.name}${room.seat ? ` · ${tr("seat")} ${seatNo(room.seat)}` : ''}` : tr("Not allotted") },
         ].map((x) => (
           <Card key={x.label} className="flex items-center gap-3 p-4"><IconTile icon={x.icon} tone={x.tone} size="sm" /><div className="min-w-0"><p className="truncate text-xs text-muted">{x.label}</p><p className="truncate text-sm font-bold text-ink">{x.v}</p></div></Card>
         ))}

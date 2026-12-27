@@ -17,7 +17,7 @@ import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
 const rewardSteps = ['announced', 'verified', 'processing', 'delivered'] as const
-const stepLabel: Record<string, string> = { announced: 'Announced', verified: 'Verified', processing: 'Processing', delivered: 'Delivered', disputed: 'Disputed' }
+const stepLabel: Record<string, string> = { announced: tr('Announced'), verified: tr('Verified'), processing: tr('Processing'), delivered: tr('Delivered'), disputed: tr('Disputed') }
 type RewardRow = { id: string; prize: string; type: string; sponsor?: string; status: string; dueAt: string; overdue?: boolean; confirmedAt?: string; history: { at: string; by: string; status: string; note?: string }[] }
 type ComplaintRow = { id: string; rewardId?: string; text: string; status: string; deadline: string; history: { at: string; by: string; note: string }[]; evidenceUrls: string[] }
 
@@ -38,14 +38,14 @@ function Pipeline({ status }: { status: string }) {
 
 /** RewardLink tracker + confirm receipt, complaints with evidence (plan S13, M18). */
 export default function Rewards() {
-  const { confirm } = useUI()
+  const { confirm, prompt } = useUI()
   const { me } = useSession()
   const { run, busy } = useAct()
   const [tab, setTab] = useState<'rewards' | 'complaints'>('rewards')
   const { data: rawRewards = [], isLoading } = useP<RewardRow[]>('/rewards')
   const { data: rawComplaints = [] } = useP<ComplaintRow[]>('/complaints')
-  const rewards = rawRewards.map((r) => ({ ...r, sponsor: r.sponsor ?? 'Organizers', dueAt: fmtDate(r.dueAt), history: r.history.map((h) => ({ ...h, at: fmtDT(h.at) })) }))
-  const complaints = rawComplaints.map((c) => ({ ...c, reward: rawRewards.find((r) => r.id === c.rewardId)?.prize ?? 'General', deadline: fmtDate(c.deadline), history: c.history.map((h) => ({ at: fmtDT(h.at), by: h.by === me?.uid ? 'You' : 'Organizer', note: h.note })) }))
+  const rewards = rawRewards.map((r) => ({ ...r, sponsor: r.sponsor ?? tr('Organizers'), dueAt: fmtDate(r.dueAt), history: r.history.map((h) => ({ ...h, at: fmtDT(h.at) })) }))
+  const complaints = rawComplaints.map((c) => ({ ...c, reward: rawRewards.find((r) => r.id === c.rewardId)?.prize ?? tr('General'), deadline: fmtDate(c.deadline), history: c.history.map((h) => ({ at: fmtDT(h.at), by: h.by === me?.uid ? tr('You') : tr('Organizer'), mine: h.by === me?.uid, note: h.note })) }))
   const [about, setAbout] = useState('')
   const [text, setText] = useState('')
   const [evidence, setEvidence] = useState<string[]>([])
@@ -68,8 +68,7 @@ export default function Rewards() {
     if (await run('POST', '/complaints', { rewardId: about || undefined, text: text.trim(), evidenceUrls: evidence }, tr("Complaint filed. Organizers have 3 days to respond."))) { setText(''); setEvidence([]) }
   }
   const reply = (id: string) => {
-    const note = window.prompt('Your reply to the organizers')?.trim()
-    if (note) void run('POST', `/complaints/${id}/reply`, { note }, tr("Reply sent"))
+    prompt({ title: tr("Reply to the organizers"), label: tr("Your reply"), confirmLabel: tr("Send"), onSubmit: (note) => void run('POST', `/complaints/${id}/reply`, { note }, tr("Reply sent")) })
   }
   return (
     <div className="space-y-5">
@@ -112,7 +111,7 @@ export default function Rewards() {
               <Field label={tr("What went wrong?")}><Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("Describe the problem and when it started")} /></Field>
               <div>
                 <p className="label">{tr("Evidence")}</p>
-                <button className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-5 text-sm font-semibold text-muted hover:border-brand-300 hover:text-brand-600" disabled={uploading} onClick={() => fileRef.current?.click()}><Paperclip size={16} /> {uploading ? tr("Uploading…") : evidence.length ? `${evidence.length} file${evidence.length > 1 ? 's' : ''} ${tr("attached · add more")}` : tr("Attach screenshots or documents")}</button>
+                <button className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line px-4 py-5 text-sm font-semibold text-muted hover:border-brand-300 hover:text-brand-600" disabled={uploading} onClick={() => fileRef.current?.click()}><Paperclip size={16} /> {uploading ? tr("Uploading…") : evidence.length ? `${evidence.length} ${tr("attached · add more")}` : tr("Attach screenshots or documents")}</button>
                 <input ref={fileRef} type="file" multiple accept="image/*,application/pdf" hidden onChange={(e) => { void attach(e.target.files); e.target.value = '' }} />
               </div>
               <button disabled={busy || uploading} className="btn-primary w-full" onClick={() => void fileComplaint()}>{tr("Submit complaint")}</button>
@@ -123,10 +122,10 @@ export default function Rewards() {
             {complaints.length === 0 && <p className="mt-4 text-sm text-muted">{tr("No complaints filed.")}</p>}
             {complaints.map((c) => (
               <div key={c.id} className="mt-4 rounded-2xl border border-line p-4">
-                <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-ink">{c.reward}</p><p className="font-mono text-xs text-muted">{c.id}</p></div><Pill tone={c.status === 'resolved' ? 'green' : c.status === 'escalated' ? 'rose' : c.status === 'responded' ? 'indigo' : 'amber'}>{c.status[0].toUpperCase() + c.status.slice(1)}</Pill></div>
+                <div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-ink">{c.reward}</p></div><Pill tone={c.status === 'resolved' ? 'green' : c.status === 'escalated' ? 'rose' : c.status === 'responded' ? 'indigo' : 'amber'}>{tr(c.status[0].toUpperCase() + c.status.slice(1))}</Pill></div>
                 <p className="mt-2 text-sm text-ink-2">{c.text}</p>
                 <ol className="mt-4 space-y-3 border-l-2 border-track pl-4">
-                  {c.history.map((h, i) => <li key={i} className="relative"><span className={cn('absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full', h.by === 'Organizer' ? 'bg-emerald-500' : 'bg-brand-400')} /><p className="text-xs font-semibold text-ink">{h.by} · <span className="font-normal text-muted">{h.at}</span></p><p className="text-sm text-ink-2">{h.note}</p></li>)}
+                  {c.history.map((h, i) => <li key={i} className="relative"><span className={cn('absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full', h.mine ? 'bg-brand-400' : 'bg-emerald-500')} /><p className="text-xs font-semibold text-ink">{h.by} · <span className="font-normal text-muted">{h.at}</span></p><p className="text-sm text-ink-2">{h.note}</p></li>)}
                 </ol>
                 {c.status !== 'resolved' && <>
                 <div className="mt-4"><InfoNote tone="amber">{tr("Response deadline")} {c.deadline}{tr(". If it isn’t resolved by then, it’s escalated automatically.")}</InfoNote></div>

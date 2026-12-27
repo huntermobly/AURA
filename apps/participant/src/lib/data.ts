@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText } from './api'
 import { toast } from './toast'
-import type { EventContent } from '@hackos/shared'
+import type { EventContent } from '@aura/shared'
 import { useSession } from './session'
 
 // Reads (keyed by API path) and actions (toast + refresh) for every screen.
@@ -63,6 +63,8 @@ export interface EventInfo {
   submissionsLocked: boolean
   leaderboardVisible: boolean
   resultsPublishedAt: string | null
+  /** When my track's next problem comes out (or its last one did); null when there are none. */
+  problemsReleaseAt: string | null
   meals: { id: string; name: string; startAt: string; endAt: string }[]
   eligibilityRules: { allowedYears?: number[]; allowedColleges?: string[]; requiredFields?: string[] }
   content?: EventContent
@@ -77,12 +79,12 @@ export interface TeamMember {
   githubUsername?: string
   isLeader: boolean
   isMe: boolean
-  enrollment: 'invited' | 'enrolled' | 'revoked' | null
+  checkedIn: boolean
 }
 export interface TeamView {
   team: null | { id: string; name: string; inviteCode: string; status: 'forming' | 'locked'; track?: string; leaderUid: string; repo?: string; members: TeamMember[] }
   requests: { id: string; type: string; uid: string; status: string; reason?: string; createdAt?: string }[]
-  invitations: { id: string; type: string; teamId: string; invitedBy?: string; createdAt?: string }[]
+  invitations: { id: string; type: string; teamId: string; teamName: string | null; invitedBy?: string; createdAt?: string }[]
   openToReplacement: { on: boolean; skills: string[]; availability: string } | null
 }
 

@@ -1,26 +1,8 @@
 import type { ReactNode } from 'react'
-import { Eye } from 'lucide-react'
+
 import { cn } from '../../lib/cn'
-import { tr } from '../../i18n/strings'
 
-/**
- * Design-only switch that shows the other states of a screen (e.g. eligible /
- * flagged / rejected). In the real app the state comes from the backend.
- */
-export function StatePreview<T extends string>({ options, value, onChange, className }: { options: Array<{ id: T; label: string }>; value: T; onChange: (v: T) => void; className?: string }) {
-  return (
-    <div className={cn('inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-dashed border-brand-200 bg-white/60 p-1 no-scrollbar', className)}>
-      <span className="flex shrink-0 items-center gap-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-faint"><Eye size={13} /> {tr("Preview")}</span>
-      {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} className={cn('shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition', value === o.id ? 'bg-brand-500 text-white shadow-btn' : 'text-muted hover:bg-brand-50 hover:text-ink')}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** Fixed sample countdown boxes, e.g. 3d 14h 22m (not ticking). */
+/** Countdown boxes, e.g. 3d 14h 22m. The caller passes the current numbers. */
 export function Countdown({ parts, tone = 'brand', size = 'md' }: { parts: Array<[string, string]>; tone?: 'brand' | 'rose' | 'amber'; size?: 'sm' | 'md' }) {
   const box = tone === 'rose' ? 'from-[#ffe9ee] to-[#ffdfe6] text-[#e5294f] dark:from-rose-100 dark:to-rose-50 dark:text-rose-400' : tone === 'amber' ? 'from-[#fff4e1] to-[#ffe6bd] text-amber-600 dark:from-amber-100 dark:to-amber-50' : 'from-[#efedff] to-[#dedcff] text-brand-600 dark:from-brand-100 dark:to-brand-50'
   return (

@@ -26,7 +26,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   useEscape(open, onClose)
   if (!open) return null
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#1b1f4a]/30 p-3 backdrop sm:p-6-blur-[3px]" onMouseDown={onClose}>
+    <div className="anim-fade fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#1b1f4a]/30 p-3 backdrop-blur-[3px] sm:p-6" onMouseDown={onClose}>
       <div role="dialog" aria-modal className={cn('anim-pop w-full rounded-[26px] bg-white shadow-pop', width)} onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-6">
           <div>

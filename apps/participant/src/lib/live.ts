@@ -14,7 +14,7 @@ export const audienceLabel = (a?: Audience) =>
 
 // ---------- registration status ----------
 
-const ORDER = ['registered', 'eligible', 'team_locked', 'travel_booked', 'enrolled', 'checked_in', 'room_assigned', 'submitted', 'results', 'reward_received']
+const ORDER = ['registered', 'eligible', 'team_locked', 'travel_booked', 'checked_in', 'room_assigned', 'submitted', 'results', 'reward_received']
 
 export function useStatusSteps() {
   const { me } = useSession()
@@ -31,7 +31,7 @@ export function useStatusSteps() {
     eligible: r?.eligibility?.result === 'eligible' ? 'Rules passed' : r?.eligibility?.result === 'flagged' ? 'Under review' : r?.eligibility?.result === 'rejected' ? 'Not eligible' : 'Checking',
     team_locked: team?.team?.name ?? 'No team yet',
     travel_booked: slot ? `${tr('Slot')} ${fmtTime(slot.startAt)}` : 'Book a slot',
-    enrolled: r?.enrollment?.status === 'enrolled' ? 'This phone' : 'Not yet',
+
     checked_in: r?.checkedInAt ? fmtDT(r.checkedInAt) : 'At the gate',
     room_assigned: room ? `${room.name}${room.seat ? ` · ${tr('seat')} ${seatNo(room.seat)}` : ''}` : 'After check-in',
     submitted: event ? `${tr('Due')} ${fmtDT(event.deadlines.submission)}` : '',
@@ -43,8 +43,7 @@ export function useStatusSteps() {
     eligible: ['Eligible', '/event'],
     team_locked: ['Team locked', '/team'],
     travel_booked: ['Travel & arrival', '/journey'],
-    enrolled: ['ID enrolled', '/my-id'],
-    checked_in: ['Checked in', '/my-id'],
+    checked_in: ['Checked in', '/journey'],
     room_assigned: ['Room assigned', '/journey'],
     submitted: ['Submitted', '/submission'],
     results: ['Results', '/results'],
@@ -136,7 +135,7 @@ export function useFeed() {
 }
 export type Announcement = ReturnType<typeof useFeed>['items'][number]
 
-/** The person's own messages: reminders, receipts, invitations and ID links. */
+/** The person's own messages: reminders, receipts and invitations. */
 export function useMessages() {
   const q = useP<{ id: string; text: string; sentAt: string }[]>('/messages', { refetchInterval: 30_000 })
   return { ...q, items: (q.data ?? []).map((m) => ({ ...m, time: ago(m.sentAt) })) }
@@ -162,13 +161,12 @@ export const useSubmission = () => useP<SubmissionView>('/submission')
 /** Event dates shown on the Event page timeline. */
 export function timelineOf(e?: EventInfo) {
   if (!e) return []
-  const firstProblem = e.rounds[0]?.startAt ?? e.startAt
   return [
+    ...(e.problemsReleaseAt ? [{ label: tr("Problems released"), date: fmtDT(e.problemsReleaseAt), at: e.problemsReleaseAt }] : []),
     { label: tr("Team lock"), date: fmtDT(e.deadlines.teamLock), at: e.deadlines.teamLock },
     { label: tr("Arrival & check-in"), date: fmtDay(e.startAt), at: e.startAt },
-    { label: tr("Hacking starts"), date: fmtDT(firstProblem), at: firstProblem },
-    ...e.rounds.slice(1).map((r) => ({ label: r.name, date: fmtDT(r.startAt), at: r.startAt })),
+    ...e.rounds.map((r) => ({ label: r.name, date: fmtDT(r.startAt), at: r.startAt })),
     { label: tr("Submissions due"), date: fmtDT(e.deadlines.submission), at: e.deadlines.submission },
     { label: tr("Results"), date: e.resultsPublishedAt ? fmtDT(e.resultsPublishedAt) : fmtDay(e.endAt), at: e.resultsPublishedAt ?? e.endAt },
-  ]
+  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
 }

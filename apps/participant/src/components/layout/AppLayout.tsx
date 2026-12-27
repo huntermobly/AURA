@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Download, LayoutGrid, WifiOff, X } from 'lucide-react'
 import { Sidebar } from './Sidebar'
@@ -42,8 +42,8 @@ function InstallPrompt() {
     <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-white bg-white/85 px-4 py-3 shadow-card sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50"><AuraLogo size={24} /></div>
       <div className="min-w-0">
-        <p className="text-sm font-bold text-ink">{tr("Install AURA on your phone")}</p>
-        <p className="text-xs text-muted">{tr("Your ID card and schedule then work in airplane mode at the venue.")}</p>
+        <p className="text-sm font-bold text-ink">{tr("Install AURA as an app")}</p>
+        <p className="text-xs text-muted">{tr("It opens in its own window and keeps your schedule, room and team.")}</p>
       </div>
       <button className="btn-primary col-span-3 row-start-2 px-4 py-2 sm:col-span-1 sm:col-start-3 sm:row-start-1" onClick={() => void install()}><Download size={15} /> {tr("Install")}</button>
       <button className="col-start-3 row-start-1 self-start rounded-lg p-1.5 text-faint hover:bg-brand-50 hover:text-ink sm:col-start-4 sm:self-center" onClick={dismiss} aria-label={tr("Dismiss install prompt")}><X size={16} /></button>
@@ -113,7 +113,7 @@ export function AppLayout() {
           <OfflineBanner />
           {pathname === '/' && <InstallPrompt />}
           <div className="pt-5">
-            <Outlet />
+            <Suspense fallback={<div className="card h-48 animate-pulse" />}><Outlet /></Suspense>
           </div>
         </div>
       </main>

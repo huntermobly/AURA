@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { UPLOAD_RULES } from '@hackos/shared/local'
+import { UPLOAD_RULES } from '@aura/shared/local'
 import { CheckCircle2, Clock, Download, FileText, FolderGit2, Lock, MessageCircle, Receipt, UploadCloud, Video, X } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
 import { KV, Progress } from '../components/ui/Misc'
@@ -24,7 +24,7 @@ const mb = (folder: 'submissions' | 'videos') => UPLOAD_RULES[folder].maxBytes /
 export default function Submission() {
   const { data: sub, isLoading } = useSubmission()
   const { data: teamView } = useTeam()
-  const team = { name: teamView?.team?.name ?? 'Your team', repo: teamView?.team?.repo ?? '' }
+  const team = { name: teamView?.team?.name ?? tr('Your team'), repo: teamView?.team?.repo ?? '' }
   const now = useNow(30_000)
   const { run, busy } = useAct()
   const cur = sub?.current
@@ -48,7 +48,7 @@ export default function Submission() {
   const locked = Boolean(sub?.locked)
   const versions: Version[] = (sub?.versions ?? []).map((v) => {
     const full = v as typeof v & { pptUrl?: string | null; description?: string | null }
-    return { version: v.version, receiptId: v.receiptId, submittedAt: fmtDT(v.submittedAt), files: fileName(full.pptUrl), note: full.description || `Version ${v.version}` }
+    return { version: v.version, receiptId: v.receiptId, submittedAt: fmtDT(v.submittedAt), files: fileName(full.pptUrl), note: full.description || `${tr('Version')} ${v.version}` }
   })
   const cd = countdown(sub?.deadline, now)
   const pick = async (folder: 'submissions' | 'videos', f?: File) => {
@@ -70,7 +70,7 @@ export default function Submission() {
     if (!pptUrl) return toast(tr("Upload your presentation first"), { kind: 'error' })
     if (!videoUrl) return toast(tr("Upload your demo video first"), { kind: 'error' })
     if (!repo.trim()) return toast(tr("Enter your repository name"), { kind: 'error' })
-    void run<{ receiptId: string; version: number }>('POST', '/submissions', { pptUrl, videoUrl, repo: repo.trim(), description: desc.trim() || undefined }, (x) => `Version ${x.version} received · receipt ${x.receiptId.slice(0, 8)}`)
+    void run<{ receiptId: string; version: number }>('POST', '/submissions', { pptUrl, videoUrl, repo: repo.trim(), description: desc.trim() || undefined }, (x) => `${tr('Version')} ${x.version} ${tr('received · receipt')} ${x.receiptId.slice(0, 8)}`)
   }
   const downloadReceipt = (v: Version) => {
     const text = `Submission receipt\n\nReceipt ID: ${v.receiptId}\nTeam: ${team.name}\nVersion: v${v.version}\nServer time: ${v.submittedAt}\nFile: ${v.files}\n`
@@ -93,7 +93,7 @@ export default function Submission() {
       ) : (
         <div className="flex flex-col gap-4 rounded-[22px] bg-gradient-to-r from-[#ffe9ee] to-[#fff4e1] p-5 sm:flex-row sm:items-center dark:from-rose-50 dark:to-amber-50">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-500 text-white"><Clock size={22} /></span>
-          <div className="flex-1"><p className="font-bold text-ink">{tr("Deadline:")} {fmtDT(sub?.deadline)} {tr("(server time)")}</p><p className="text-sm text-muted">{tr("We use the server’s clock, not your phone’s. Late submissions are rejected.")}</p></div>
+          <div className="flex-1"><p className="font-bold text-ink">{tr("Deadline:")} {fmtDT(sub?.deadline)} {tr("(server time)")}</p><p className="text-sm text-muted">{tr("We use the server’s clock, not your device’s. Late submissions are rejected.")}</p></div>
           <Countdown size="sm" tone="rose" parts={[[cd.days.padStart(2, '0'), tr("Days")], [cd.hours.padStart(2, '0'), tr("Hours")], [cd.minutes.padStart(2, '0'), tr("Mins")]]} />
         </div>
       )}
@@ -138,11 +138,11 @@ export default function Submission() {
           <div>
             <div className="flex flex-col items-center rounded-2xl bg-emerald-50 p-5 text-center"><CheckCircle2 size={34} className="text-emerald-600" /><p className="mt-2 font-bold text-emerald-700">{tr("Received on time")}</p></div>
             <div className="mt-4 divide-y divide-line">
-              <KV k="Receipt ID" v={<span className="font-mono">{receipt.receiptId}</span>} />
-              <KV k="Team" v={team.name} />
-              <KV k="Version" v={`v${receipt.version}`} />
-              <KV k="Server time" v={receipt.submittedAt} />
-              <KV k="File" v={receipt.files} />
+              <KV k={tr("Receipt ID")} v={<span className="font-mono">{receipt.receiptId}</span>} />
+              <KV k={tr("Team")} v={team.name} />
+              <KV k={tr("Version")} v={`v${receipt.version}`} />
+              <KV k={tr("Server time")} v={receipt.submittedAt} />
+              <KV k={tr("File")} v={receipt.files} />
             </div>
           </div>
         )}
