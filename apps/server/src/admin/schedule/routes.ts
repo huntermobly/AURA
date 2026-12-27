@@ -42,7 +42,7 @@ async function notify(
   };
   return enqueueMany(
     [...uids].map((uid) => ({
-      channel: "whatsapp" as const,
+      channel: "app" as const,
       uid,
       template,
       vars,

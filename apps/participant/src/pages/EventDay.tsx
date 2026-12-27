@@ -196,7 +196,14 @@ function Food() {
 export default function EventDay() {
   const [params] = useSearchParams()
   const { data: tickets = [] } = useP<Array<{ status: string }>>('/tickets')
-  const [tab, setTab] = useState<Tab>((['progress', 'help', 'map', 'food'] as Tab[]).find((t) => t === params.get('tab')) ?? 'progress')
+  const wanted = (['progress', 'help', 'map', 'food'] as Tab[]).find((t) => t === params.get('tab')) ?? 'progress'
+  const [tab, setTab] = useState<Tab>(wanted)
+  // Follow the link when it changes while this page is open (menu → Help desk).
+  const [followed, setFollowed] = useState(wanted)
+  if (followed !== wanted) {
+    setFollowed(wanted)
+    setTab(wanted)
+  }
   return (
     <div className="space-y-5">
       <PageHeader title={tr("Event Day")} subtitle={tr("Everything you need while hacking")} />

@@ -12,7 +12,7 @@ const categories: Array<{ id: string; label: string; hint: string }> = [
   { id: 'organization', label: tr("Organization"), hint: tr("Planning, check-in, timings") },
   { id: 'mentors', label: tr("Mentors"), hint: tr("Availability and helpfulness") },
   { id: 'judging', label: tr("Judging"), hint: tr("Fairness and feedback") },
-  { id: 'comms', label: tr("Communication"), hint: tr("Announcements and WhatsApp updates") },
+  { id: 'comms', label: tr("Communication"), hint: tr("Announcements and messages") },
   { id: 'infra', label: tr("Venue & internet"), hint: tr("Rooms, Wi-Fi, food") },
   { id: 'rewards', label: tr("Rewards"), hint: tr("Prize delivery") },
 ]

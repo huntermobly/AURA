@@ -34,7 +34,7 @@ export function Problems() {
       <PageIntro
         eyebrow="EVENT DAY"
         title="Problem statements"
-        subtitle="Released automatically at their time; the track is told on WhatsApp and by push."
+        subtitle="Released automatically at their time; the track is told in the student app."
         actions={
           <button className="primary" onClick={() => setEdit({ track: event?.tracks[0], releaseAt: event?.startAt })}>
             + Problem statement

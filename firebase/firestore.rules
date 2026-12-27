@@ -43,14 +43,8 @@ service cloud.firestore {
 
     // Server-only collections.
     match /uniqueKeys/{id} { allow read, write: if false; }
-    match /waSession/{id} { allow read, write: if false; }
-    match /inbox/{id} { allow read, write: if false; }
 
     match /outbox/{id} {
-      allow read: if signedIn() && role() in ['superadmin', 'organizer'];
-      allow write: if false;
-    }
-    match /waStatus/{id} {
       allow read: if signedIn() && role() in ['superadmin', 'organizer'];
       allow write: if false;
     }

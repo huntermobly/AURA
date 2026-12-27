@@ -72,7 +72,8 @@ export const CheckinResult = z.enum(["valid", "duplicate", "rejected"]);
 export type CheckinResult = z.infer<typeof CheckinResult>;
 
 // Outbox (plan 4.4).
-export const Channel = z.enum(["whatsapp", "email", "push"]);
+/** Messages are shown inside the app; nothing is sent out of this computer. */
+export const Channel = z.enum(["app"]);
 export type Channel = z.infer<typeof Channel>;
 /** "skipped": the recipient turned this kind of message off (notification preferences). */
 export const OutboxStatus = z.enum(["queued", "sending", "sent", "failed", "skipped"]);
@@ -99,4 +100,3 @@ export const CertificateType = z.enum(["participation", "winner", "mentor"]);
 export const RewardStatus = z.enum(["announced", "verified", "processing", "delivered", "disputed"]);
 export const ComplaintStatus = z.enum(["open", "responded", "escalated", "resolved"]);
 export const ConnectionStatus = z.enum(["pending", "accepted", "declined"]);
-export const WaConnectionState = z.enum(["disconnected", "connecting", "qr_required", "connected"]);

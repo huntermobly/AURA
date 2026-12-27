@@ -5,9 +5,8 @@ import { MenuItem, Popover } from '../ui/Overlay'
 import { AuraLogo } from '../ui/Misc'
 import { allNavItems } from './nav'
 import { useConfig } from '../../config'
-import { useContent } from '../../content'
 import { useTheme } from '../../lib/theme'
-import { openWhatsApp, useOffline } from '../../lib/offline'
+import { useOffline } from '../../lib/offline'
 import { useSession } from '../../lib/session'
 import { useFeed, useMentors, useSchedule, useTeam } from '../../lib/live'
 import { ago, fmtDT } from '../../lib/format'
@@ -153,7 +152,6 @@ function AccountMenu() {
   const { lang, setLang } = useLang()
   const config = useConfig()
   const { signOut } = useSession()
-  const { whatsappNumber } = useContent()
   const initials = config.initials
   return (
     <Popover
@@ -182,7 +180,7 @@ function AccountMenu() {
           <MenuItem icon={<WifiOff size={17} />} onClick={() => undefined}>
             <span className="flex flex-1 items-center justify-between">{tr("Connection")} <span className={cn('text-xs font-bold', offline ? 'text-amber-600' : 'text-emerald-600')}>{offline ? tr("Offline") : tr("Online")}</span></span>
           </MenuItem>
-          <MenuItem icon={<CircleHelp size={17} />} onClick={() => { close(); openWhatsApp(whatsappNumber, 'HELP') }}>{tr("Help (WhatsApp HELP)")}</MenuItem>
+          <MenuItem icon={<CircleHelp size={17} />} onClick={() => { close(); navigate('/event-day?tab=help') }}>{tr("Help desk")}</MenuItem>
           <div className="my-1 h-px bg-line" />
           <MenuItem danger icon={<LogOut size={17} />} onClick={() => { close(); void signOut().then(() => navigate('/login')) }}>{tr("Sign out")}</MenuItem>
         </>

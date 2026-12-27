@@ -31,9 +31,9 @@ const SPECS: Record<string, Spec> = {
     row: (d) => [d.id, d.get("name"), d.get("college"), d.get("teamId"), d.get("slotId"), d.get("roomId"), d.get("seat"), d.get("status"), d.get("checkedInAt"), d.get("checkinId")],
   },
   teams: {
-    header: ["teamId", "name", "track", "status", "leaderUid", "members", "memberUids", "repoUrl"],
+    header: ["teamId", "name", "track", "status", "leaderUid", "members", "memberUids", "repo"],
     query: (e) => col(e, "teams"),
-    row: (d) => [d.id, d.get("name"), d.get("track"), d.get("status"), d.get("leaderUid"), (d.get("memberUids") ?? []).length, (d.get("memberUids") ?? []).join(" "), d.get("repoUrl")],
+    row: (d) => [d.id, d.get("name"), d.get("track"), d.get("status"), d.get("leaderUid"), (d.get("memberUids") ?? []).length, (d.get("memberUids") ?? []).join(" "), d.get("repo")],
   },
   eligibility: {
     header: ["participantId", "name", "college", "result", "reason", "override", "mergedInto"],
@@ -123,7 +123,7 @@ exportsRouter.get("/exports/summary.pdf", requireRole("organizer"), async (req, 
   const s = live.data()!;
   text(`Registrations ${s.registrations}   Eligible ${s.eligible}   Teams ${s.teams}   Enrolled IDs ${s.enrolled}`);
   text(`Checked in ${s.checkedIn}   No-show rate ${(a.noShowRate * 100).toFixed(1)}%   Submissions ${s.submissions}`);
-  text(`WhatsApp: ${s.outbox.sent} sent, ${s.outbox.failed} failed, ${s.outbox.queued} queued   Delivery rate ${(a.whatsappDeliveryRate * 100).toFixed(1)}%`);
+  text(`Messages: ${s.outbox.sent} sent, ${s.outbox.failed} failed, ${s.outbox.queued} queued   Delivery rate ${(a.messageDeliveryRate * 100).toFixed(1)}%`);
   y -= 10;
   text("Top teams", 14, bold);
   const teams = ((lb.get("teams") as { rank: number; teamName: string; total: number }[] | undefined) ?? []).slice(0, 5);

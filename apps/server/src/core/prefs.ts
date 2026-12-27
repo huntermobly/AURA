@@ -1,10 +1,10 @@
 // Notification preferences (student app → Profile & settings). Stored on
 // users/{uid}.notifications as `${category}_${channel}` → boolean, e.g.
-// "announcements_WhatsApp": false. A missing key means "send".
+// "announcements_App": false. A missing key means "send".
 
 export type PrefCategory = "urgent" | "team" | "schedule" | "announcements" | "results";
 
-const CHANNEL: Record<string, string> = { whatsapp: "WhatsApp", push: "Push", email: "Email" };
+const CHANNEL: Record<string, string> = { app: "App" };
 
 const BY_TEMPLATE: Record<string, PrefCategory> = {
   replacement_invite: "team",
@@ -27,8 +27,7 @@ const BY_TEMPLATE: Record<string, PrefCategory> = {
 
 /**
  * Which preference a message falls under, or null when it must always be sent:
- * sign-in codes, enrollment links, receipts, replies to WhatsApp commands,
- * staff reminders, and anything sent at emergency priority (0).
+ * enrollment links, receipts, invitations and other one-off notes, staff reminders, and anything sent at emergency priority (0).
  */
 export function prefCategory(template: string, priority: number): PrefCategory | null {
   if (priority === 0) return null;

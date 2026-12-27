@@ -39,7 +39,7 @@ export async function analytics(eventId: string) {
   const expected = attendanceBySlot.reduce((t, s) => t + s.expected, 0);
   const arrived = attendanceBySlot.reduce((t, s) => t + s.arrived, 0);
 
-  // WhatsApp delivery rate: sent out of everything that finished (sent or failed).
+  // Message delivery rate: sent out of everything that finished (sent or failed).
   const outbox = db.collection(COL.outbox).where("eventId", "==", eventId);
   const [sent, failed] = await Promise.all([count(outbox.where("status", "==", "sent")), count(outbox.where("status", "==", "failed"))]);
 
@@ -69,8 +69,8 @@ export async function analytics(eventId: string) {
     attendanceBySlot,
     attendanceRate: expected ? round(arrived / expected) : 0,
     noShowRate: expected ? round((expected - arrived) / expected) : 0,
-    whatsappDeliveryRate: sent + failed ? round(sent / (sent + failed)) : 0,
-    whatsapp: { sent, failed },
+    messageDeliveryRate: sent + failed ? round(sent / (sent + failed)) : 0,
+    messages: { sent, failed },
     averageJudgeSpread: spreads.length ? round(spreads.reduce((a, b) => a + b, 0) / spreads.length, 2) : null,
     teamsWithMultipleJudges: spreads.length,
     ratings: { count: ratings.size, averages },

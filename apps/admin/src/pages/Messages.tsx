@@ -3,11 +3,10 @@ import { DataTable, Dialog, Field, Loader, PageIntro, Pager, Panel, StatCard, St
 import { useEvent } from "../lib/event";
 import { useAction, useApi, usePaged } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
-import { QrImage } from "../components/Qr";
 
-// WhatsApp dashboard (plan A18): connection state (waiting for the worker in
-// Phase 1), queued/sent/failed counts, failures with retry, message history
-// search, and message templates.
+// Messages (plan A18): queued/sent/failed counts, failures with retry, message
+// history search, and message templates. Messages are delivered inside the
+// student app; nothing is sent out of this computer.
 
 interface Message extends Record<string, unknown> {
   id: string;
@@ -19,6 +18,7 @@ interface Message extends Record<string, unknown> {
   status: string;
   attempts: number;
   lastError?: string;
+  text?: string;
   createdAt?: string;
   sentAt?: string;
 }
@@ -30,13 +30,9 @@ interface Template extends Record<string, unknown> {
   isDefault: boolean;
 }
 
-export function WhatsApp() {
+export function Messages() {
   const { base } = useEvent();
-  const status = useApi<{ connection: { state: string; qr?: string; waitingForWorker?: boolean; lastConnectedAt?: string; sentToday?: number; failedToday?: number }; counts: Record<string, number> }>(
-    base ? `${base}/outbox/status` : null,
-    // The login QR changes every ~20 seconds, so poll faster while it is showing.
-    { refetchInterval: 5_000 },
-  );
+  const status = useApi<{ counts: Record<string, number> }>(base ? `${base}/outbox/status` : null, { refetchInterval: 5_000 });
   const [filters, setFilters] = useState({ status: "", template: "", uid: "" });
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
   const messages = usePaged<Message>(base ? `${base}/outbox/messages${qs ? `?${qs}` : ""}` : null, 50);
@@ -50,35 +46,15 @@ export function WhatsApp() {
     messages.reset();
   };
   const c = status.data?.counts ?? {};
-  const conn = status.data?.connection;
 
   return (
     <div>
-      <PageIntro eyebrow="MESSAGING" title="WhatsApp" subtitle="Every message waits in the outbox until the WhatsApp worker sends it (Phase 2)." />
+      <PageIntro eyebrow="MESSAGING" title="Messages" subtitle="Reminders, receipts and links, delivered in the student app under Announcements → Messages." />
       <div className="stat-grid">
-        <StatCard
-          label="Connection"
-          value={conn?.waitingForWorker ? "No worker" : conn?.state ?? "—"}
-          foot={conn?.waitingForWorker ? "Messages stay queued until it's running" : conn?.lastConnectedAt ? `since ${fmtDate(conn.lastConnectedAt)}` : ""}
-        />
         <StatCard label="Queued" value={c.queued ?? 0} foot={`${c.sending ?? 0} sending now`} />
         <StatCard label="Sent" value={c.sent ?? 0} />
         <StatCard label="Failed" value={c.failed ?? 0} foot={c.failed ? "Retry from the list below" : ""} />
       </div>
-
-      {conn?.state === "qr" && conn.qr && (
-        <Panel title="Link the WhatsApp number">
-          <div className="split-panels">
-            <QrImage text={conn.qr} size={300} />
-            <ol className="hint" style={{ fontSize: 16, lineHeight: 1.7 }}>
-              <li>On the spare SIM phone, open WhatsApp.</li>
-              <li>Go to Settings → Linked devices → Link a device.</li>
-              <li>Scan this code. It refreshes every 20 seconds; this page updates by itself.</li>
-              <li>When the connection card says “connected”, messages start sending.</li>
-            </ol>
-          </div>
-        </Panel>
-      )}
 
       <div className="toolbar wrap">
         <select value={filters.status} onChange={(e) => set("status", e.target.value)}>
@@ -154,6 +130,7 @@ export function WhatsApp() {
             To <b>{open.to.uid}</b> · <Status value={open.status} /> · {open.attempts} tries
           </p>
           {open.lastError && <div className="notice">{open.lastError}</div>}
+          {open.text && !("link" in open.vars) && <p style={{ whiteSpace: "pre-wrap" }}>{open.text}</p>}
           <h4>Values</h4>
           <dl className="kv">
             {Object.entries(open.vars).map(([k, v]) => (

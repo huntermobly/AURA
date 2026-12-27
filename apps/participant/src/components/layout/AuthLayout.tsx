@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
-import { IdCard, MessageCircle, Route, UsersRound } from 'lucide-react'
+import { IdCard, KeyRound, Route, UsersRound } from 'lucide-react'
 import { AuraLogo } from '../ui/Misc'
 import { ThemeToggle } from './TopBar'
 import { useConfig } from '../../config'
 import { tr } from '../../i18n/strings'
 
 const points = [
-  { icon: MessageCircle, text: tr("Sign in with a code on WhatsApp, no password") },
+  { icon: KeyRound, text: tr("Sign in with a one-time code, no password") },
   { icon: UsersRound, text: tr("Find teammates with matching skills") },
   { icon: Route, text: tr("Travel together and book your arrival slot") },
   { icon: IdCard, text: tr("A digital ID that works even without internet") },

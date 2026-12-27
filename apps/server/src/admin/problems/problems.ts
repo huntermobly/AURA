@@ -1,10 +1,9 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { writeAudit } from "../../core/audit.js";
-import { audienceTopics, resolveAudience } from "../../core/audience.js";
+import { resolveAudience } from "../../core/audience.js";
 import { col } from "../../core/events.js";
 import { db } from "../../core/firebase.js";
 import { enqueueMany } from "../../core/outbox.js";
-import { pushToTopics } from "../../core/push.js";
 
 // Problem statements (plan D17). Participants can read a problem only once
 // `released` is true (Firestore rules); this job flips it at releaseAt.
@@ -24,7 +23,7 @@ export async function releaseProblem(eventId: string, problemId: string, actor =
   const uids = await resolveAudience(eventId, audience);
   await enqueueMany(
     uids.map((uid) => ({
-      channel: "whatsapp" as const,
+      channel: "app" as const,
       uid,
       template: "problem_released",
       vars: { track: released.track, title: released.title },
@@ -32,7 +31,6 @@ export async function releaseProblem(eventId: string, problemId: string, actor =
       eventId,
     })),
   );
-  await pushToTopics(audienceTopics(audience), { title: `${released.track} problem is live`, body: released.title });
   await writeAudit({ eventId, actor, action: "problem.release", target: problemId, after: { notified: uids.length } });
   return true;
 }

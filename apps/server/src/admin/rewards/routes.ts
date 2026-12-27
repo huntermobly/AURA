@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
+  AdminUploadFolder,
   ComplaintRespondBody,
   ComplaintStatus,
   RatingResponseBody,
@@ -8,16 +9,16 @@ import {
   RewardBody,
   RewardProofBody,
   RewardStatusBody,
-  UploadSignatureBody,
 } from "@hackos/shared";
+import { isLocalUploadUrl } from "@hackos/shared/local";
 import { z } from "zod";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
-import { isOurCloudinaryUrl, signUpload } from "../../core/cloudinary.js";
 import { col } from "../../core/events.js";
 import { db } from "../../core/firebase.js";
 import { badRequest, conflict, isoToTs, notFound } from "../../core/http.js";
 import { enqueue, enqueueMany } from "../../core/outbox.js";
+import { saveUpload } from "../../core/uploads.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
 // RewardLink, complaints and ratings, admin side (plan D26).
@@ -93,7 +94,7 @@ rewardsRouter.post("/rewards/:id/status", requireRole("organizer"), async (req, 
   const members = await teamMembers(eventId, reward.winnerTeamId);
   await enqueueMany(
     members.map((uid) => ({
-      channel: "whatsapp" as const,
+      channel: "app" as const,
       uid,
       template: "reward_status",
       vars: { prize: reward.prize, status },
@@ -104,16 +105,16 @@ rewardsRouter.post("/rewards/:id/status", requireRole("organizer"), async (req, 
   res.json({ status });
 });
 
-/** Signed parameters for a direct browser upload to Cloudinary. */
-rewardsRouter.post("/uploads/sign", requireRole("organizer"), async (req, res) => {
-  const { folder } = parseBody(req, UploadSignatureBody);
-  res.json(signUpload(folder, eventIdOf(req)));
+/** Saves a file on this computer: the request body is the file, `?name=` its original name. */
+rewardsRouter.post("/uploads/:folder", requireRole("organizer"), async (req, res) => {
+  const folder = AdminUploadFolder.parse(param(req, "folder"));
+  res.status(201).json(await saveUpload(req, eventIdOf(req), folder));
 });
 
 rewardsRouter.post("/rewards/:id/proof", requireRole("organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
   const { proofUrl } = parseBody(req, RewardProofBody);
-  if (!isOurCloudinaryUrl(proofUrl)) throw badRequest("Proof must be uploaded through HACKOS");
+  if (!isLocalUploadUrl(proofUrl)) throw badRequest("Proof must be uploaded through HACKOS");
   const ref = col(eventId, "rewards").doc(param(req, "id"));
   if (!(await ref.get()).exists) throw notFound("Reward");
   await ref.update({ proofUrl });
@@ -143,7 +144,7 @@ rewardsRouter.post("/complaints/:id/respond", requireRole("organizer"), async (r
     await writeAudit({ eventId, actor: req.user!.uid, action: "complaint.respond", target: ref.id, before: { status: c.get("status") }, after: { status }, reason: note }, tx);
     return c.get("uid") as string;
   });
-  await enqueue({ channel: "whatsapp", uid, template: "complaint_response", vars: { note }, dedupeKey: `complaint_${ref.id}_${Date.now()}`, eventId });
+  await enqueue({ channel: "app", uid, template: "complaint_response", vars: { note }, dedupeKey: `complaint_${ref.id}_${Date.now()}`, eventId });
   res.json({ status });
 });
 

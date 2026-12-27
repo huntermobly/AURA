@@ -174,7 +174,7 @@ export async function publishResults(eventId: string, actor: string) {
   }
   await writer.close();
   const queued = await enqueueMany(
-    uids.map((uid) => ({ channel: "whatsapp" as const, uid, template: "results_published", dedupeKey: `results_${eventId}`, eventId })),
+    uids.map((uid) => ({ channel: "app" as const, uid, template: "results_published", dedupeKey: `results_${eventId}`, eventId })),
   );
   await writeAudit({ eventId, actor, action: "results.publish", target: eventId, after: { notified: uids.length } });
   return { notified: queued };

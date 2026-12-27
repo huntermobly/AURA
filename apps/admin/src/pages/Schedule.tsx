@@ -45,7 +45,7 @@ export function AudienceCount({ audience, path }: { audience: Audience; path: st
     };
   }, [audience, path, empty]);
   const shown = empty ? 0 : count;
-  return <span className="hint">{shown === null ? "Counting…" : `${shown} ${shown === 1 ? "person" : "people"} will be notified on WhatsApp.`}</span>;
+  return <span className="hint">{shown === null ? "Counting…" : `${shown} ${shown === 1 ? "person" : "people"} will be notified.`}</span>;
 }
 
 export function Schedule() {

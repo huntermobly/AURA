@@ -160,7 +160,7 @@ export function Results() {
       {confirm === "publish" && (
         <Confirm
           title="Publish results?"
-          description="The leaderboard becomes visible and every participant gets a WhatsApp message. Do this once judging is finished."
+          description="The leaderboard becomes visible and every participant gets a message. Do this once judging is finished."
           confirmLabel="Publish"
           busy={busy}
           onClose={() => setConfirm(null)}
@@ -170,7 +170,7 @@ export function Results() {
       {confirm && confirm !== "publish" && (
         <Confirm
           title={`Issue ${confirm} certificates?`}
-          description="Each person gets a WhatsApp message with their certificate link. Nobody gets the same certificate twice."
+          description="Each person gets a message with their certificate link. Nobody gets the same certificate twice."
           confirmLabel="Issue"
           busy={busy}
           onClose={() => setConfirm(null)}

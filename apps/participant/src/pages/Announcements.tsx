@@ -1,25 +1,27 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { BellRing, CheckCheck, Megaphone, Pin, Siren, X } from 'lucide-react'
+import { CheckCheck, Mail, Megaphone, Pin, Siren } from 'lucide-react'
 import { Card, PageHeader } from '../components/ui/Card'
 import { Tabs } from '../components/ui/Tabs'
 import { EmptyState } from '../components/ui/Misc'
 import { Pill } from '../components/ui/Badge'
-import { useFeed } from '../lib/live'
-import { api, errorText } from '../lib/api'
-import { enablePush, pushState, topicsFor } from '../lib/push'
-import { useSession } from '../lib/session'
-import { toast } from '../lib/toast'
+import { useFeed, useMessages } from '../lib/live'
+import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
-/** Feed with pinned + emergency styles; opening an item marks it seen (plan S8, M13). */
+/** Message text, with links to this app made clickable (enrollment and check links). */
+const withLinks = (text: string) =>
+  text.split(/(https?:\/\/\S+)/).map((part, i) =>
+    part.startsWith(`${location.origin}/`) ? <a key={i} href={part} className="break-all font-semibold text-brand-600 hover:underline">{part}</a> : part,
+  )
+
+/** Feed with pinned + emergency styles; opening an item marks it seen (plan S8, M13). Messages are the person's own notes. */
 export default function Announcements() {
   const qc = useQueryClient()
-  const { me } = useSession()
   const { items, isLoading } = useFeed()
-  const [filter, setFilter] = useState<'all' | 'unread' | 'emergency'>('all')
-  const [push, setPush] = useState(() => pushState() === 'default')
+  const messages = useMessages()
+  const [filter, setFilter] = useState<'all' | 'unread' | 'emergency' | 'messages'>('all')
   const list = items.filter((a) => filter === 'all' || (filter === 'unread' ? !a.seen : a.emergency))
   const unread = items.filter((a) => !a.seen).length
   const markSeen = async (ids: string[]) => {
@@ -27,23 +29,30 @@ export default function Announcements() {
     await qc.invalidateQueries({ queryKey: ['/feed'] })
   }
   const seen = (id: string) => { if (items.find((a) => a.id === id && !a.seen)) void markSeen([id]) }
-  const allow = () => enablePush(topicsFor(me?.registration)).then(() => { setPush(false); toast(tr("Notifications are on"), { kind: 'success' }) }, (e) => toast(errorText(e), { kind: 'error' }))
   const sorted = [...list].sort((a, b) => Number(!!b.emergency) - Number(!!a.emergency) || Number(!!b.pinned) - Number(!!a.pinned))
   return (
     <div className="space-y-5">
-      <PageHeader title={tr("Announcements")} subtitle={tr("Updates from the organizers. Urgent ones also arrive on WhatsApp.")} actions={<button className="btn-secondary" disabled={!unread} onClick={() => void markSeen(items.filter((a) => !a.seen).map((a) => a.id))}><CheckCheck size={16} /> {tr("Mark all as seen")}</button>} />
+      <PageHeader title={tr("Announcements")} subtitle={tr("Updates from the organizers, and messages for you.")} actions={<button className="btn-secondary" disabled={!unread} onClick={() => void markSeen(items.filter((a) => !a.seen).map((a) => a.id))}><CheckCheck size={16} /> {tr("Mark all as seen")}</button>} />
 
-      {push && (
-        <div className="anim-fade flex flex-col gap-4 rounded-[22px] border border-brand-200 bg-gradient-to-r from-brand-50 to-violet-50 p-5 sm:flex-row sm:items-center">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-500 text-white"><BellRing size={22} /></span>
-          <div className="flex-1"><p className="font-bold text-ink">{tr("Turn on notifications")}</p><p className="text-sm text-muted">{tr("Get room changes and emergency alerts even when the app is closed.")}</p></div>
-          <div className="flex gap-2"><button className="btn-primary" onClick={() => void allow()}>{tr("Allow notifications")}</button><button aria-label={tr("Dismiss")} className="btn-ghost px-2" onClick={() => setPush(false)}><X size={17} /></button></div>
-        </div>
-      )}
+      <Tabs value={filter} onChange={setFilter} tabs={[{ id: 'all', label: tr("All"), count: items.length }, { id: 'unread', label: tr("Unread"), count: unread }, { id: 'emergency', label: tr("Emergency"), count: items.filter((a) => a.emergency).length }, { id: 'messages', label: tr("Messages"), count: messages.items.length }]} />
 
-      <Tabs value={filter} onChange={setFilter} tabs={[{ id: 'all', label: tr("All"), count: items.length }, { id: 'unread', label: tr("Unread"), count: unread }, { id: 'emergency', label: tr("Emergency"), count: items.filter((a) => a.emergency).length }]} />
-
-      {sorted.length === 0 ? (
+      {filter === 'messages' ? (
+        messages.items.length === 0 ? (
+          <Card><EmptyState icon={<Mail size={28} />} title={messages.isLoading ? tr("Loading…") : tr("No messages yet")} description={tr("Reminders, receipts and your ID link will show up here.")} /></Card>
+        ) : (
+          <div className="space-y-3">
+            {messages.items.map((m) => (
+              <Card key={m.id} className="flex items-start gap-4 p-5">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Mail size={20} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{withLinks(m.text)}</p>
+                  <p className="mt-2 text-xs text-faint">{m.time}</p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : sorted.length === 0 ? (
         <Card><EmptyState icon={<CheckCheck size={28} />} title={isLoading ? tr("Loading…") : tr("You’re all caught up")} description={tr("New announcements will show up here.")} /></Card>
       ) : (
         <div className="space-y-3">

@@ -43,12 +43,12 @@ export default function Mentors() {
   const now = useNow(60_000)
   const myBookings = bookings.map((b) => {
     const past = new Date(b.endAt).getTime() < now
-    return { id: b.id, mentor: b.mentorName ?? 'Mentor', expertise: b.topic ?? tr("General session"), when: `${fmtDay(b.startAt)}, ${fmtTime(b.startAt)} – ${fmtTime(b.endAt)}`, where: room?.mentorDesk ? `${tr("Mentor desk, Room")} ${room.name}` : tr("Mentor desk"), status: past ? 'done' : 'booked', reminder: tr("10 min before on WhatsApp"), mine: b.bookedBy === me?.uid }
+    return { id: b.id, mentor: b.mentorName ?? 'Mentor', expertise: b.topic ?? tr("General session"), when: `${fmtDay(b.startAt)}, ${fmtTime(b.startAt)} – ${fmtTime(b.endAt)}`, where: room?.mentorDesk ? `${tr("Mentor desk, Room")} ${room.name}` : tr("Mentor desk"), status: past ? 'done' : 'booked', reminder: tr("10 min before, in the app"), mine: b.bookedBy === me?.uid }
   })
   const confirmBooking = async () => {
     const sl = book && slotAt(book.mentor, book.time)
     if (!sl) return
-    if (await run('POST', `/mentor-slots/${sl.id}/book`, { topic: topic.trim() || undefined }, tr("Session booked. Your team gets a WhatsApp reminder."))) { setBook(null); setTopic('') }
+    if (await run('POST', `/mentor-slots/${sl.id}/book`, { topic: topic.trim() || undefined }, tr("Session booked. Your team gets a reminder."))) { setBook(null); setTopic('') }
   }
   return (
     <div className="space-y-5">
@@ -129,7 +129,7 @@ export default function Mentors() {
 
       <Modal open={!!book} onClose={() => setBook(null)} title={tr("Book a mentor session")} subtitle={m && `${m.name} · ${day}, ${book?.time} ${tr("(15 min)")}`} footer={<><button className="btn-secondary" onClick={() => setBook(null)}>{tr("Cancel")}</button><button disabled={busy} className="btn-primary" onClick={() => void confirmBooking()}><CalendarCheck size={16} /> {tr("Confirm booking")}</button></>}>
         <Field label={tr("What do you want help with?")} hint={tr("Helps the mentor prepare.")}><Textarea value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={tr("e.g. Review our model architecture and data pipeline")} /></Field>
-        <div className="mt-4"><InfoNote icon={<Bell size={15} />}>{tr("We remind your whole team on WhatsApp 10 minutes before.")}</InfoNote></div>
+        <div className="mt-4"><InfoNote icon={<Bell size={15} />}>{tr("We remind your whole team in the app 10 minutes before.")}</InfoNote></div>
       </Modal>
     </div>
   )

@@ -76,7 +76,7 @@ export function evaluate(
 
 function message(eventId: string, uid: string, v: Verdict): EnqueueInput {
   return {
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: `eligibility_${v.result}`,
     vars: { reason: v.reason },

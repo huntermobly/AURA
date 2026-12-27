@@ -31,7 +31,7 @@ const ORGANIZER: NavItem[] = [
   { path: "/schedule", label: "Schedule", group: "Event day", icon: CalendarDays },
   { path: "/problems", label: "Problem statements", group: "Event day", icon: Lightbulb },
   { path: "/announcements", label: "Announcements", group: "Event day", icon: Megaphone },
-  { path: "/whatsapp", label: "WhatsApp", group: "Event day", icon: MessageCircle },
+  { path: "/messages", label: "Messages", group: "Event day", icon: MessageCircle },
   { path: "/mentors", label: "Mentors", group: "Event day", icon: GraduationCap },
   { path: "/operations", label: "Volunteer ops", group: "Event day", icon: Wrench },
   { path: "/judging", label: "Judging setup", group: "Judging", icon: ClipboardList },

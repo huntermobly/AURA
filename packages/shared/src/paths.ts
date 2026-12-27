@@ -4,9 +4,6 @@ export const COL = {
   users: "users",
   uniqueKeys: "uniqueKeys",
   outbox: "outbox",
-  inbox: "inbox",
-  waSession: "waSession",
-  waStatus: "waStatus",
   certificates: "certificates",
   templates: "templates",
   events: "events",
@@ -55,7 +52,6 @@ export function eventPath(eventId: string, sub?: EventSubcollection): string {
 }
 
 export const DOC = {
-  waStatus: "waStatus/current",
   liveStats: (eventId: string) => `events/${eventId}/stats/live`,
   rubric: (eventId: string) => `events/${eventId}/rubric/current`,
   leaderboard: (eventId: string) => `events/${eventId}/leaderboard/current`,

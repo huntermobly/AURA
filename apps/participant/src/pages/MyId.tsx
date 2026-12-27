@@ -160,7 +160,7 @@ export default function MyId() {
       setEnrolling(false)
     }
   }
-  const reissue = (reason: string) => void run('POST', '/id/reissue', { reason }, tr("A new enrollment link is on its way on WhatsApp"))
+  const reissue = (reason: string) => void run('POST', '/id/reissue', { reason }, tr("Your new enrollment link is under Announcements → Messages"))
   return (
     <div className="space-y-5">
       <PageHeader title={tr("My ID")} subtitle={tr("Your digital ID works offline, even in airplane mode")} />
@@ -198,7 +198,7 @@ export default function MyId() {
               <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-extrabold text-ink">{tr("This ID no longer works")}</h2><Pill tone="rose">{tr("Revoked")}</Pill></div>
               <p className="mt-1.5 text-sm text-muted">{tr("An organizer revoked the ID on this phone. Volunteers will reject its QR.")}</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <button className="btn-primary" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("We send a new enrollment link on WhatsApp. Your old phone stops working as your ID."), confirmLabel: tr("Send new link"), reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), reasonPlaceholder: tr("e.g. Lost my phone, using a new one"), onConfirm: reissue })}><RefreshCw size={16} /> {tr("Request a new ID")}</button>
+                <button className="btn-primary" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("A new enrollment link appears under Announcements → Messages. Your old phone stops working as your ID."), confirmLabel: tr("Send new link"), reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), reasonPlaceholder: tr("e.g. Lost my phone, using a new one"), onConfirm: reissue })}><RefreshCw size={16} /> {tr("Request a new ID")}</button>
                 <Link to="/event-day" className="btn-secondary">{tr("Get help at the desk")}</Link>
               </div>
             </div>
@@ -244,7 +244,7 @@ export default function MyId() {
             </Card>
             <Card className="p-6">
               <CardHeader title={tr("Phone lost or changed?")} subtitle={tr("Get a new enrollment link. Your old phone stops working as your ID.")} />
-              <button className="btn-secondary mt-4" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("We send a new enrollment link on WhatsApp. This phone stops working as your ID."), confirmLabel: tr("Reissue ID"), danger: true, reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), reasonPlaceholder: tr("e.g. Switching to a new phone"), onConfirm: reissue })}><RefreshCw size={16} /> {tr("Reissue my ID")}</button>
+              <button className="btn-secondary mt-4" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("A new enrollment link appears under Announcements → Messages. This phone stops working as your ID."), confirmLabel: tr("Reissue ID"), danger: true, reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), reasonPlaceholder: tr("e.g. Switching to a new phone"), onConfirm: reissue })}><RefreshCw size={16} /> {tr("Reissue my ID")}</button>
             </Card>
           </div>
         </div>

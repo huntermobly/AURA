@@ -90,7 +90,6 @@ export default function Community() {
             <Card key={a.name} className="p-5">
               <div className="flex items-center gap-3"><Avatar name={a.name} size={46} /><div className="min-w-0"><p className="truncate font-bold text-ink">{a.name}</p><p className="truncate text-xs text-muted">{a.now}</p></div></div>
               <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-violet-700"><GraduationCap size={14} /> {a.year}</p>
-              {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-4 w-full py-2 text-sm"><UserPlus size={15} /> {tr("Connect")}</a>}
             </Card>
           ))}
         </div>

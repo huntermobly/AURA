@@ -13,7 +13,7 @@ import { addMemberTx, removeMemberTx } from "../teams/membership.js";
 // offered the seat. The candidate accepts (participant app, Phase 2), then an
 // organizer approves and they join the team. Every step is audited.
 
-export const INVITE_TTL_MS = Number(process.env.REPLACEMENT_INVITE_MINUTES ?? 120) * 60_000;
+export const INVITE_TTL_MS = 120 * 60_000;
 
 const repRef = (eventId: string, id: string) => col(eventId, "replacements").doc(id);
 
@@ -127,7 +127,7 @@ export async function inviteNext(eventId: string, replacementId: string) {
 
   if (outcome.kind !== "failed") {
     await enqueue({
-      channel: "whatsapp",
+      channel: "app",
       uid: outcome.uid,
       template: outcome.kind === "invited" ? "replacement_invite" : "waitlist_offer",
       vars: { teamId: outcome.teamId, expiresAt: outcome.expiresAt.toDate().toISOString() },
@@ -179,7 +179,7 @@ export async function accept(eventId: string, replacementId: string, uid: string
   });
   const team = await col(eventId, "teams").doc(teamId).get();
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid: team.get("leaderUid"),
     template: "replacement_accepted",
     vars: { teamId },
@@ -208,7 +208,7 @@ export async function approve(eventId: string, replacementId: string, actor: str
     return { uid, teamId };
   });
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: "replacement_approved",
     vars: { teamId },

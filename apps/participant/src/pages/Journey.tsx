@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BedDouble, Bus, Car, CheckCircle2, Clock, DoorOpen, LogOut, MapPin, Map as MapIcon, MessageCircle, Send, UsersRound } from 'lucide-react'
+import { ArrowRight, BedDouble, Bus, Car, CheckCircle2, Clock, DoorOpen, LogOut, MapPin, Map as MapIcon, Send, UsersRound } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
 import { Tabs } from '../components/ui/Tabs'
 import { Avatar, EmptyState, Progress } from '../components/ui/Misc'
@@ -150,7 +150,7 @@ function Slots({ booked }: { booked?: string }) {
   const [picked, setSelected] = useState<string>()
   const selected = picked ?? booked ?? arrivalSlots.find((s) => s.booked < s.capacity)?.id ?? ''
   const book = () => run<{ room: { roomId: string; seat: string } | null }>('POST', `/slots/${selected}/book`, {}, (r) => (r.room ? `Slot booked · seat ${seatNo(r.room.seat)}` : 'Slot booked'))
-  if (!isLoading && !arrivalSlots.length) return <Card><EmptyState icon={<Clock size={28} />} title={tr("Arrival slots aren’t open yet")} description={tr("You’ll get a WhatsApp message when you can book.")} /></Card>
+  if (!isLoading && !arrivalSlots.length) return <Card><EmptyState icon={<Clock size={28} />} title={tr("Arrival slots aren’t open yet")} description={tr("Organizers open them before the event. Check back here.")} /></Card>
   return (
     <div className="space-y-5">
       <InfoNote icon={<Clock size={15} />}>{tr("Pick when you’ll arrive at the gate. Each slot has limited capacity so the queue stays short. You can change your slot until it starts.")}</InfoNote>
@@ -183,7 +183,7 @@ function Room() {
   return (
     <div className="space-y-5">
       {!room ? (
-        <Card><EmptyState icon={<BedDouble size={28} />} title={tr("Your room isn’t allotted yet")} description={tr("Rooms are assigned after you book an arrival slot. You’ll get a WhatsApp message when it’s ready.")} action={<button disabled={isFetching} className="btn-primary" onClick={() => void refetch()}>{tr("Check again")}</button>} /></Card>
+        <Card><EmptyState icon={<BedDouble size={28} />} title={tr("Your room isn’t allotted yet")} description={tr("Rooms are assigned after you book an arrival slot. You’ll get a message here when it’s ready.")} action={<button disabled={isFetching} className="btn-primary" onClick={() => void refetch()}>{tr("Check again")}</button>} /></Card>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0f766e] to-[#14b8a6] p-7 text-white shadow-card">
@@ -205,7 +205,6 @@ function Room() {
             <ul className="mt-4 space-y-3 text-sm text-ink-2">
               <li className="flex gap-2.5"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("Shown on your ID card and to the volunteer at check-in.")}</li>
               <li className="flex gap-2.5"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("If rooms are rebalanced after your slot, we’ll message you the new room.")}</li>
-              <li className="flex gap-2.5"><MessageCircle size={17} className="mt-0.5 shrink-0 text-emerald-500" />{tr("Send")} <b>MY ROOM</b> {tr("to the AURA WhatsApp number any time.")}</li>
             </ul>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link to="/event-day?tab=map" className="btn-secondary"><MapIcon size={16} /> {tr("Venue map")}</Link>

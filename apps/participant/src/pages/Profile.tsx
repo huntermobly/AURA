@@ -26,12 +26,9 @@ const prefs = [
   { id: 'announcements', label: tr("Announcements"), hint: tr("General updates from organizers") },
   { id: 'results', label: tr("Results & rewards"), hint: tr("Scores, certificates, prize status") },
 ]
-const channels = ['WhatsApp', 'Push', 'Email'] as const
+const channels = ['App'] as const
 
 /** Edit profile, notification preferences, GitHub, theme/language, reissue ID, sign out (plan S14). */
-// Everything is on until the person turns it off (the server sends when a preference is missing).
-const allOn = ['WhatsApp', 'Push', 'Email']
-
 export default function Profile() {
   const navigate = useNavigate()
   const { confirm } = useUI()
@@ -51,7 +48,8 @@ export default function Profile() {
   const baseSkills = ['React', 'TypeScript', 'Python', 'ML', 'UI design', 'Figma', 'Firebase', 'Node', 'Go', 'Flutter']
   const skillChips = [...baseSkills, ...skills.filter((s) => !baseSkills.includes(s))]
   const stored = p.notifications ?? {}
-  const [matrix, setMatrix] = useState<Record<string, string[]>>(() => Object.fromEntries(prefs.map((x) => [x.id, Object.keys(stored).some((k) => k.startsWith(`${x.id}_`)) ? channels.filter((c) => stored[`${x.id}_${c}`]) : allOn])))
+  // Everything is on until the person turns it off (the server sends when a preference is missing).
+  const [matrix, setMatrix] = useState<Record<string, string[]>>(() => Object.fromEntries(prefs.map((x) => [x.id, channels.filter((c) => stored[`${x.id}_${c}`] !== false)])))
   const flip = (id: string, c: string) => setMatrix({ ...matrix, [id]: matrix[id].includes(c) ? matrix[id].filter((x) => x !== c) : [...matrix[id], c] })
   const photoRef = useRef<HTMLInputElement>(null)
   const changePhoto = async (f?: File) => {
@@ -86,7 +84,7 @@ export default function Profile() {
               <Field label={tr("College")}><Input value={form.college} onChange={set('college')} /></Field>
               <Field label={tr("Year")}><Select value={form.year} onChange={set('year')}>{[1, 2, 3, 4, 5].map((y) => <option key={y} value={y}>{y === 5 ? tr("Postgraduate") : `${tr("Year")} ${y}`}</option>)}</Select></Field>
               <Field label={tr("City")}><Input value={form.city} onChange={set('city')} /></Field>
-              <Field label={tr("WhatsApp number")} hint={tr("Changing it needs a new code on WhatsApp.")}><Input value={config.studentPhone} disabled /></Field>
+              <Field label={tr("Phone number")} hint={tr("The number you sign in with.")}><Input value={config.studentPhone} disabled /></Field>
               <Field label={tr("Email")}><Input type="email" value={form.email} onChange={set('email')} /></Field>
               <Field label={tr("Preferred track")} className="sm:col-span-2" hint={reg?.teamId ? tr("Your track follows your team.") : undefined}><Select value={form.track} disabled={Boolean(reg?.teamId)} onChange={set('track')}>{(event?.tracks ?? []).map((t) => <option key={t}>{t}</option>)}</Select></Field>
             </div>
@@ -95,7 +93,7 @@ export default function Profile() {
           </Card>
 
           <Card className="overflow-hidden">
-            <div className="px-6 pt-6"><CardHeader title={tr("Notification preferences")} subtitle={tr("Choose where each kind of message reaches you")} /></div>
+            <div className="px-6 pt-6"><CardHeader title={tr("Notification preferences")} subtitle={tr("Choose which messages you get in the app")} /></div>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[480px]">
                 <thead className="bg-surface-2"><tr><th className="th">{tr("Message")}</th>{channels.map((c) => <th key={c} className="th text-center">{c}</th>)}</tr></thead>
@@ -125,17 +123,17 @@ export default function Profile() {
             </div>
           </Card>
           <Card className="p-6">
-            <CardHeader title={tr("Linked GitHub")} subtitle={tr("Judges match your commits to this account")} />
+            <CardHeader title={tr("GitHub username")} subtitle={tr("Shown to your teammates")} />
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#141a46] text-white"><GithubIcon size={20} /></span>
-              <div className="min-w-0 flex-1">{form.githubUsername ? <p className="font-semibold text-ink">@{form.githubUsername}</p> : <p className="font-semibold text-muted">{tr("Not linked")}</p>}<p className="text-xs text-muted">{tr("Commits from this account count for your team")}</p></div>
+              <div className="min-w-0 flex-1">{form.githubUsername ? <p className="font-semibold text-ink">@{form.githubUsername}</p> : <p className="font-semibold text-muted">{tr("Not set yet")}</p>}</div>
               <button className="btn-ghost px-2 text-xs text-rose-600" onClick={() => { const v = window.prompt('GitHub username', form.githubUsername)?.trim(); if (v !== undefined) { setForm({ ...form, githubUsername: v }); void run('PUT', '/profile', { githubUsername: v }, tr("GitHub updated")) } }}><Link2Off size={14} /> {tr("Change")}</button>
             </div>
           </Card>
           <Card className="p-6">
             <CardHeader title={tr("My ID device")} />
             <div className="mt-4 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><Smartphone size={19} /></span><div className="flex-1"><p className="font-semibold text-ink">{saved ? tr("This phone") : reg?.enrollment?.status === 'enrolled' ? tr("Another phone") : tr("No device yet")}</p><p className="text-xs text-muted">{saved ? `${tr("Enrolled")} ${fmtDT(saved.credential.payload.issuedAt)}` : tr("Enroll on the My ID page")}</p></div>{reg?.enrollment?.status === 'enrolled' ? <Pill tone="green">{tr("Active")}</Pill> : reg?.enrollment?.status === 'revoked' ? <Pill tone="rose">{tr("Revoked")}</Pill> : <Pill tone="slate">{tr("Not enrolled")}</Pill>}</div>
-            <button className="btn-secondary mt-4 w-full" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("Use this if your phone was lost or changed. We send a new enrollment link on WhatsApp and this phone stops working as your ID."), confirmLabel: tr("Reissue ID"), danger: true, reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), onConfirm: (reason) => void run('POST', '/id/reissue', { reason }, tr("A new enrollment link is on its way on WhatsApp")) })}><RefreshCw size={15} /> {tr("Reissue ID (phone changed)")}</button>
+            <button className="btn-secondary mt-4 w-full" onClick={() => confirm({ title: tr("Reissue your ID?"), message: tr("Use this if your phone was lost or changed. A new enrollment link appears under Announcements → Messages and this phone stops working as your ID."), confirmLabel: tr("Reissue ID"), danger: true, reason: true, reasonRequired: true, reasonLabel: tr("Why do you need a new ID?"), onConfirm: (reason) => void run('POST', '/id/reissue', { reason }, tr("Your new enrollment link is under Announcements → Messages")) })}><RefreshCw size={15} /> {tr("Reissue ID (phone changed)")}</button>
           </Card>
           <Card className="p-6">
             <CardHeader title={tr("Account")} />

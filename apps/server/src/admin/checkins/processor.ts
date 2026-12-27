@@ -181,7 +181,7 @@ export async function processPending(limit = 500): Promise<ProcessResult> {
           ? ((await col(eventId, "rooms").doc(applied.roomId).get()).get("name") as string)
           : "";
         await enqueue({
-          channel: "whatsapp",
+          channel: "app",
           uid: applied.uid,
           template: "checkin_welcome",
           vars: { room: roomName, seat: applied.seat ?? "" },

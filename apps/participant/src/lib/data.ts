@@ -80,7 +80,7 @@ export interface TeamMember {
   enrollment: 'invited' | 'enrolled' | 'revoked' | null
 }
 export interface TeamView {
-  team: null | { id: string; name: string; inviteCode: string; status: 'forming' | 'locked'; track?: string; leaderUid: string; repoUrl?: string; members: TeamMember[] }
+  team: null | { id: string; name: string; inviteCode: string; status: 'forming' | 'locked'; track?: string; leaderUid: string; repo?: string; members: TeamMember[] }
   requests: { id: string; type: string; uid: string; status: string; reason?: string; createdAt?: string }[]
   invitations: { id: string; type: string; teamId: string; invitedBy?: string; createdAt?: string }[]
   openToReplacement: { on: boolean; skills: string[]; availability: string } | null

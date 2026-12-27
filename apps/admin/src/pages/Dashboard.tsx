@@ -32,7 +32,6 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const slots = useApi<{ items: { id: string; startAt: string; endAt: string; capacity: number }[] }>(base ? `${base}/slots` : null);
   const rooms = useApi<{ items: { id: string; name: string; capacity: number; occupied: number }[] }>(base ? `${base}/rooms` : null);
-  const wa = useApi<{ connection: { state: string; waitingForWorker?: boolean } }>(base ? `${base}/outbox/status` : null, { refetchInterval: 30_000 });
   const { run, busy } = useAction();
   const now = useNow(30_000);
 
@@ -71,7 +70,7 @@ export function Dashboard() {
     ...slotRows
       .filter((s) => new Date(s.endAt).getTime() < now && s.Expected > 0 && s.Arrived / s.Expected < 0.5)
       .map((s) => `Slot ${s.slot} is running late: ${s.Arrived} of ${s.Expected} arrived.`),
-    ...(stats.outbox.failed > 0 ? [`${stats.outbox.failed} WhatsApp messages failed.`] : []),
+    ...(stats.outbox.failed > 0 ? [`${stats.outbox.failed} messages failed.`] : []),
   ];
 
   return (
@@ -151,10 +150,6 @@ export function Dashboard() {
         </Panel>
         <Panel title="Operations">
           <div className="metric-lines">
-            <div className="metric">
-              WhatsApp
-              <b>{wa.data?.connection.waitingForWorker ? "Waiting for worker" : wa.data?.connection.state ?? "—"}</b>
-            </div>
             <div className="metric">
               Messages queued / sent / failed
               <b>

@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { COL, RevokeBody, RosterQuery, SendEnrollmentBody } from "@hackos/shared";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
-import { env } from "../../core/env.js";
 import { col, getEvent } from "../../core/events.js";
 import { db } from "../../core/firebase.js";
+import { localKeys } from "../../core/localKeys.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 import { reissueId, revokeId, sendEnrollmentLinks } from "./credentials.js";
 
@@ -58,7 +58,7 @@ digitalIdRouter.get("/roster", requireRole("volunteer", "organizer"), async (req
   res.json({
     eventId,
     rosterVersion: event.rosterVersion,
-    organizerPubKey: env.organizerPublicKey,
+    organizerPubKey: localKeys().organizerPublicKey,
     participants: active.map((p, i) => ({
       participantId: p.id,
       name: p.get("name"),

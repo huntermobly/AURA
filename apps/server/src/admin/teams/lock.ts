@@ -46,7 +46,7 @@ export async function lockTeams(eventId: string) {
     if (!p.exists) continue;
     if (p.get("status") === "eligible") writer.update(p.ref, { status: "team_locked" });
     messages.push({
-      channel: "whatsapp",
+      channel: "app",
       uid: p.id,
       template: "team_locked",
       vars: { teamId: p.get("teamId") ?? "" },

@@ -26,8 +26,8 @@ interface Analytics {
   attendanceBySlot: { slotId: string; startAt: string; expected: number; arrived: number; rate: number }[];
   attendanceRate: number;
   noShowRate: number;
-  whatsappDeliveryRate: number;
-  whatsapp: { sent: number; failed: number };
+  messageDeliveryRate: number;
+  messages: { sent: number; failed: number };
   averageJudgeSpread: number | null;
   teamsWithMultipleJudges: number;
   ratings: { count: number; averages: Record<string, number | null> };
@@ -70,7 +70,7 @@ export function Exports() {
           <>
             <div className="stat-grid">
               <StatCard label="Attendance" value={pct(d.attendanceRate)} foot={`no-show ${pct(d.noShowRate)}`} />
-              <StatCard label="WhatsApp delivery" value={pct(d.whatsappDeliveryRate)} foot={`${d.whatsapp.sent} sent · ${d.whatsapp.failed} failed`} />
+              <StatCard label="Message delivery" value={pct(d.messageDeliveryRate)} foot={`${d.messages.sent} sent · ${d.messages.failed} failed`} />
               <StatCard label="Judge spread" value={d.averageJudgeSpread ?? "—"} foot={`avg. std. dev. across ${d.teamsWithMultipleJudges} teams`} />
               <StatCard label="Ratings" value={d.ratings.count} foot="feedback forms" />
             </div>

@@ -73,7 +73,7 @@ export async function remindDueTasks(eventId: string, now = Date.now()) {
   for (const t of soon.docs) {
     if (t.get("status") === "done" || t.get("remindedAt") || !t.get("assignedTo")) continue;
     await enqueue({
-      channel: "whatsapp",
+      channel: "app",
       uid: t.get("assignedTo"),
       template: "task_reminder",
       vars: { title: t.get("title"), dueAt: (t.get("dueAt") as Timestamp).toDate().toISOString() },

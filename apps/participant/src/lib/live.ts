@@ -136,6 +136,12 @@ export function useFeed() {
 }
 export type Announcement = ReturnType<typeof useFeed>['items'][number]
 
+/** The person's own messages: reminders, receipts, invitations and ID links. */
+export function useMessages() {
+  const q = useP<{ id: string; text: string; sentAt: string }[]>('/messages', { refetchInterval: 30_000 })
+  return { ...q, items: (q.data ?? []).map((m) => ({ ...m, time: ago(m.sentAt) })) }
+}
+
 // ---------- mentors / submission ----------
 
 export interface MentorsView {
@@ -148,7 +154,7 @@ export interface SubmissionView {
   deadline: string
   locked: boolean
   teamId: string | null
-  current: null | { pptUrl?: string; videoUrl?: string; repoUrl?: string; description?: string | null; version: number; receiptId: string; submittedAt: string }
+  current: null | { pptUrl?: string; videoUrl?: string; repo?: string; description?: string | null; version: number; receiptId: string; submittedAt: string }
   versions: { version: number; receiptId: string; submittedAt: string }[]
 }
 export const useSubmission = () => useP<SubmissionView>('/submission')

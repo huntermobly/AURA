@@ -28,7 +28,7 @@ import { SlotsRooms } from "./pages/SlotsRooms";
 import { Staff } from "./pages/Staff";
 import { Teams } from "./pages/Teams";
 import { Waitlist } from "./pages/Waitlist";
-import { WhatsApp } from "./pages/WhatsApp";
+import { Messages } from "./pages/Messages";
 import { ScanApp } from "./scanner/ScanApp";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./style.css";
@@ -53,7 +53,7 @@ const PAGES: [string, () => ReactNode][] = [
   ["/schedule", Schedule],
   ["/problems", Problems],
   ["/announcements", Announcements],
-  ["/whatsapp", WhatsApp],
+  ["/messages", Messages],
   ["/mentors", Mentors],
   ["/mentor", MyMentoring],
   ["/operations", Operations],

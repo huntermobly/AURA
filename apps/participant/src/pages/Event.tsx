@@ -14,7 +14,6 @@ import { useAct, useEventInfo, useNow } from '../lib/data'
 import { timelineOf } from '../lib/live'
 import { fmtDT, fmtDate, fmtRange } from '../lib/format'
 import { uploadFile, errorText } from '../lib/api'
-import { openWhatsApp } from '../lib/offline'
 import { toast } from '../lib/toast'
 import { useUI } from '../context/UIContext'
 import { cn } from '../lib/cn'
@@ -28,7 +27,6 @@ function StatusCard({ state }: { state: RegState }) {
   const { me } = useSession()
   const { run } = useAct()
   const fileRef = useRef<HTMLInputElement>(null)
-  const { whatsappNumber } = useContent()
   const reason = me?.registration?.eligibility?.reason ?? ''
   const uploadId = async (f?: File) => {
     if (!f) return
@@ -68,7 +66,7 @@ function StatusCard({ state }: { state: RegState }) {
           <div className="mt-3"><InfoNote tone={v.tone === 'green' ? 'green' : v.tone}>{v.next}</InfoNote></div>
           <div className="mt-4 flex flex-wrap gap-3">
             {state === 'eligible' && <><Link to="/journey" className="btn-primary">{tr("Book arrival slot")}</Link><Link to="/my-id" className="btn-secondary">{tr("My ID")}</Link></>}
-            {state === 'flagged' && <><button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {tr("Upload college ID")}</button><input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => void uploadId(e.target.files?.[0])} /><button className="btn-secondary" onClick={() => openWhatsApp(whatsappNumber, 'HELP')}>{tr("Message organizers")}</button></>}
+            {state === 'flagged' && <><button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={16} /> {tr("Upload college ID")}</button><input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => void uploadId(e.target.files?.[0])} /><button className="btn-secondary" onClick={() => confirm({ title: tr("Message organizers"), message: tr("They read it when they review your registration."), confirmLabel: tr("Send"), reason: true, reasonRequired: true, reasonLabel: tr("Your message"), onConfirm: (text) => void run('POST', '/registration/recheck', { reason: text ?? '' }, tr("Question sent to the organizers")) })}>{tr("Message organizers")}</button></>}
             {state === 'rejected' && <><Link to="/profile" className="btn-primary">{tr("Edit profile")}</Link><button className="btn-secondary" onClick={() => confirm({ title: tr("Ask for a re-check?"), message: tr("An organizer will review your registration again. Tell them what changed."), confirmLabel: tr("Send request"), reason: true, reasonRequired: true, reasonLabel: tr("What changed?"), reasonPlaceholder: tr("e.g. I updated my year of study, I am in year 4"), onConfirm: (why) => void run('POST', '/registration/recheck', { reason: why ?? '' }, tr("Re-check requested")) })}>{tr("Ask for a re-check")}</button></>}
           </div>
         </div>

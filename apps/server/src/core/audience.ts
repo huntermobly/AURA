@@ -41,11 +41,3 @@ export async function resolveAudience(eventId: string, audience: Audience): Prom
   }
   return [...uids];
 }
-
-/** FCM topics for an audience (participants subscribe to all, track_x, room_y, team_z). */
-export function audienceTopics(audience: Audience): string[] {
-  const safe = (s: string) => s.replace(/[^a-zA-Z0-9-_.~%]/g, "_");
-  if (audience.type === "all") return ["all"];
-  if (audience.type === "role") return audience.ids.map((r) => `role_${safe(r)}`);
-  return audience.ids.map((id) => `${audience.type}_${safe(id)}`);
-}

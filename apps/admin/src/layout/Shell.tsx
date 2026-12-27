@@ -5,6 +5,7 @@ import { auth } from "../firebase";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { label } from "../lib/format";
+import { useOnline } from "../lib/online";
 import { navFor } from "./nav";
 import { Brand } from "../components/AuraLogo";
 import { LogOut, Menu, Moon, Sun } from "lucide-react";
@@ -31,18 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const items = navFor(role);
   const groups = [...new Set(items.map((i) => i.group))];
   const current = items.find((i) => location.pathname.startsWith(i.path));
-  const [online, setOnline] = useState(navigator.onLine);
-
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    addEventListener("online", on);
-    addEventListener("offline", off);
-    return () => {
-      removeEventListener("online", on);
-      removeEventListener("offline", off);
-    };
-  }, []);
+  const online = useOnline();
 
   return (
     <div className={`shell ${open ? "nav-open" : ""}`}>
@@ -84,7 +74,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-bottom">
-          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Online" : "Offline: changes will sync later"}
+          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Local server running" : "Local server stopped: changes will sync later"}
         </div>
       </aside>
       <main className="main">

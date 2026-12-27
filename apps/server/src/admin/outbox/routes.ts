@@ -1,14 +1,15 @@
 import { Router } from "express";
-import { COL, DOC, OutboxQuery, TemplateBody } from "@hackos/shared";
+import { COL, OutboxQuery, TemplateBody } from "@hackos/shared";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { db } from "../../core/firebase.js";
 import { conflict, notFound } from "../../core/http.js";
+import { stats } from "../../core/stats.js";
 import { DEFAULT_TEMPLATES, ensureDefaultTemplates } from "../../core/templates.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// Outbox, admin side (plan D19). Messages wait here until Manthan's worker sends
-// them in Phase 2; this is the WhatsApp dashboard's API.
+// Outbox, admin side (plan D19): the Messages page's API. Messages wait here until
+// the delivery worker (messages/delivery.ts) shows them in the student app.
 
 /** Per event: /api/admin/events/:eventId/outbox/... */
 export const outboxRouter = Router({ mergeParams: true });
@@ -21,18 +22,13 @@ outboxRouter.get("/outbox/status", requireRole("organizer"), async (req, res) =>
   const eventId = eventIdOf(req);
   const count = async (status: string) =>
     (await outboxOf(eventId).where("status", "==", status).count().get()).data().count;
-  const [wa, queued, sending, sent, failed] = await Promise.all([
-    db.doc(DOC.waStatus).get(),
+  const [queued, sending, sent, failed] = await Promise.all([
     count("queued"),
     count("sending"),
     count("sent"),
     count("failed"),
   ]);
-  res.json({
-    // Until the worker runs (Phase 2) there is no status document.
-    connection: wa.exists ? wa.data() : { state: "disconnected", waitingForWorker: true },
-    counts: { queued, sending, sent, failed },
-  });
+  res.json({ counts: { queued, sending, sent, failed } });
 });
 
 /** Message history, newest first, with optional filters. */
@@ -66,6 +62,8 @@ outboxRouter.post("/outbox/:id/retry", requireRole("organizer"), async (req, res
     tx.update(ref, { status: "queued", attempts: 0, lastError: null, lockedBy: null, lockedAt: null });
     await writeAudit({ eventId, actor: req.user!.uid, action: "outbox.retry", target: ref.id, before: { lastError: m.get("lastError") ?? null } }, tx);
   });
+  stats.inc(eventId, "outbox.failed", -1);
+  stats.inc(eventId, "outbox.queued");
   res.json({ ok: true });
 });
 

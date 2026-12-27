@@ -131,7 +131,7 @@ export function Waitlist() {
                   label: "",
                   render: (r) =>
                     r.status === "waiting" && (
-                      <button className="secondary" disabled={busy} onClick={() => run("POST", `${base}/waitlist/${r.id}/offer`, {}, "Seat offered on WhatsApp")}>
+                      <button className="secondary" disabled={busy} onClick={() => run("POST", `${base}/waitlist/${r.id}/offer`, {}, "Seat offered")}>
                         Offer seat
                       </button>
                     ),

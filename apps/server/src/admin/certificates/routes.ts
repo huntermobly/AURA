@@ -2,7 +2,7 @@ import { Router } from "express";
 import { COL, IssueCertificatesBody } from "@hackos/shared";
 import { rateLimit } from "express-rate-limit";
 import { eventIdOf, requireRole } from "../../core/auth.js";
-import { env } from "../../core/env.js";
+import { config } from "../../core/config.js";
 import { db } from "../../core/firebase.js";
 import { notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
@@ -26,7 +26,7 @@ certificatesRouter.post("/certificates/issue", requireRole("organizer"), async (
 });
 
 publicCertificatesRouter.use(
-  rateLimit({ windowMs: 60_000, limit: env.isTest ? 100_000 : 60, standardHeaders: "draft-8", legacyHeaders: false }),
+  rateLimit({ windowMs: 60_000, limit: config.isTest ? 100_000 : 60, standardHeaders: "draft-8", legacyHeaders: false }),
 );
 
 /** Anyone with the link can check a certificate is genuine. Shows only what's printed on it. */

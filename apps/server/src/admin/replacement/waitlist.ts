@@ -68,7 +68,7 @@ export async function offerSeat(eventId: string, uid: string, actor: string) {
     await writeAudit({ eventId, actor, action: "waitlist.offer", target: uid }, tx);
   });
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: "waitlist_offer",
     vars: { expiresAt: expiresAt.toDate().toISOString() },

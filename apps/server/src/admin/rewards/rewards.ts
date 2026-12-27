@@ -26,7 +26,7 @@ export async function markOverdueRewards(eventId: string, now = Timestamp.now())
   await enqueueMany(
     late.flatMap((r) =>
       organizers.map((uid) => ({
-        channel: "whatsapp" as const,
+        channel: "app" as const,
         uid,
         template: "reward_overdue",
         vars: { prize: r.get("prize"), dueAt: (r.get("dueAt") as Timestamp).toDate().toISOString() },
@@ -60,7 +60,7 @@ export async function escalateOverdueComplaints(eventId: string, now = Timestamp
   await enqueueMany(
     stale.flatMap((c) =>
       organizers.map((uid) => ({
-        channel: "whatsapp" as const,
+        channel: "app" as const,
         uid,
         template: "complaint_escalated",
         vars: { complaintId: c.id },

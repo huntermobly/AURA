@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { COL } from "@hackos/shared";
 import { writeAudit } from "../../core/audit.js";
+import { config } from "../../core/config.js";
 import { col, getEvent } from "../../core/events.js";
 import { db } from "../../core/firebase.js";
 import { conflict } from "../../core/http.js";
@@ -11,8 +12,7 @@ import { certificatePdf } from "./pdf.js";
 // Certificates (plan D25). Records live in the top-level certificates
 // collection so the public verify endpoint needs one read.
 
-export const PUBLIC_BASE_URL = () => process.env.PUBLIC_BASE_URL ?? "http://localhost:3000";
-export const verifyUrl = (certId: string) => `${PUBLIC_BASE_URL()}/api/public/certificates/${certId}`;
+export const verifyUrl = (certId: string) => `${config.publicUrl}/api/public/certificates/${certId}`;
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** 12 characters, ~60 bits: hard to guess, easy to read out. */
@@ -89,7 +89,7 @@ export async function issueCertificates(
   await batch.close();
   await enqueueMany(
     issued.map((c) => ({
-      channel: "whatsapp" as const,
+      channel: "app" as const,
       uid: c.uid,
       template: "certificate_ready",
       vars: { type, link: `${verifyUrl(c.certId)}/pdf` },

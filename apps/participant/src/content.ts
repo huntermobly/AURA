@@ -11,7 +11,6 @@ export const emptyContent: EventContent = {
   tagline: '',
   rulesUrl: '',
   helpPhone: '',
-  whatsappNumber: '',
   rules: [],
   prizes: [],
   alumni: [],

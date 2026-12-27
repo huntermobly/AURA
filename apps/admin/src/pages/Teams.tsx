@@ -137,7 +137,7 @@ export function Teams() {
       {lockNow && (
         <Confirm
           title="Lock all teams now"
-          description="Pending requests are rejected and every member is told on WhatsApp. This can't be undone."
+          description="Pending requests are rejected and every member gets a message. This can't be undone."
           confirmLabel="Lock teams"
           danger
           busy={busy}
