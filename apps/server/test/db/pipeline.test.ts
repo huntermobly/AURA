@@ -84,8 +84,8 @@ describe("registrations and duplicates", () => {
   it("merge keeps the earlier record and moves team membership to it", async () => {
     // Earlier record is solo; the later duplicate sits in a team.
     const now = Date.now();
-    await col(E, "participants").doc("early").set({ name: "Zed Early", college: "SAKEC", registeredAt: Timestamp.fromMillis(now - 1e6), status: "registered" });
-    await col(E, "participants").doc("late").set({ name: "Zed Earlyy", college: "SAKEC", registeredAt: Timestamp.fromMillis(now), status: "registered", teamId: "team02" });
+    await col(E, "participants").doc("early").set({ name: "Zed Early", college: "Comet College", registeredAt: Timestamp.fromMillis(now - 1e6), status: "registered" });
+    await col(E, "participants").doc("late").set({ name: "Zed Earlyy", college: "Comet College", registeredAt: Timestamp.fromMillis(now), status: "registered", teamId: "team02" });
     await col(E, "teams").doc("team02").update({ memberUids: [...(await col(E, "teams").doc("team02").get()).get("memberUids"), "late"] });
     await detectDuplicates(E);
 

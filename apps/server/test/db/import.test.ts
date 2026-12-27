@@ -19,11 +19,11 @@ beforeAll(async () => {
 });
 
 const CSV = `name,email,college,year,city,skills,githubUsername,track,teamName
-Asha Rao,asha@x.test,SAKEC,2,Mumbai,react;node,asharao,AI,Ctrl Alt Elite
-Bilal Khan,bilal@x.test,SAKEC,3,Mumbai,python|ml,bilalk,AI,Ctrl Alt Elite
-Chitra Iyer,chitra@x.test,VJTI,2,Pune,design,,Open,
+Asha Rao,asha@x.test,Comet College,2,Mumbai,react;node,asharao,AI,Ctrl Alt Elite
+Bilal Khan,bilal@x.test,Comet College,3,Mumbai,python|ml,bilalk,AI,Ctrl Alt Elite
+Chitra Iyer,chitra@x.test,Nebula Institute,2,Pune,design,,Open,
 Bad Row,not-an-email,,,,,,,
-Dee Unknown,dee@x.test,VJTI,2,Pune,,,Robotics,
+Dee Unknown,dee@x.test,Nebula Institute,2,Pune,,,Robotics,
 `;
 
 describe("CSV import", () => {
@@ -53,7 +53,7 @@ describe("CSV import", () => {
 
   it("blocks a second registration with the same email", async () => {
     const again = `name,email,college
-Bilal Again,BILAL@x.test,SAKEC
+Bilal Again,BILAL@x.test,Comet College
 `;
     const res = await api().post(`/api/admin/events/${E}/registrations/import`).set(bearer(org)).send({ csv: again });
     expect(res.body.created).toBe(0);

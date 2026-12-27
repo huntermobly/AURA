@@ -86,7 +86,7 @@ export function Content() {
         <Panel title="Venue and rules">
           <div className="form-grid tight">
             <Field label="Venue">
-              <input value={c.venue} onChange={(e) => set("venue", e.target.value)} placeholder="e.g. TSEC, Bandra West, Mumbai" />
+              <input value={c.venue} onChange={(e) => set("venue", e.target.value)} placeholder="e.g. Comet College, Main Road, Mumbai" />
             </Field>
 
             <Field label="Full rules (PDF)" hint={c.rulesUrl ? "Students see it after you save." : "Up to 5 MB"}>

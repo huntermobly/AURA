@@ -108,14 +108,14 @@ const LAST = [
   "Jain",
 ] as const;
 export const SEED_COLLEGES = [
-  "SAKEC",
-  "VJTI",
-  "SPIT",
-  "DJSCE",
-  "KJSCE",
-  "TSEC",
-  "VESIT",
-  "Thadomal",
+  "Comet College",
+  "Nebula Institute",
+  "Orbit Tech",
+  "Meteor College",
+  "Eclipse Institute",
+  "Solstice Tech",
+  "Starlight College",
+  "Moonrise Institute",
 ] as const;
 const OTHER_COLLEGES = ["Unknown Institute", "Night School of Tech"] as const;
 const CITIES = ["Mumbai", "Pune", "Nashik", "Thane", "Navi Mumbai", "Nagpur"] as const;

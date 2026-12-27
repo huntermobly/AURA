@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 describe("registration and profile", () => {
-  const form = { name: "Reg", email: "reg@x.test", college: "SAKEC", year: 5, city: "Mumbai", skills: ["ML", "ml", " React "], track: "AI" };
+  const form = { name: "Reg", email: "reg@x.test", college: "Comet College", year: 5, city: "Mumbai", skills: ["ML", "ml", " React "], track: "AI" };
 
   it("takes known tracks only and keeps one of each skill", async () => {
     const token = await tokenFor("reg", { role: "participant", eventId: E });

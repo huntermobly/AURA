@@ -28,7 +28,7 @@ test("a new student makes an account and registers", async ({ page }) => {
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(`${APP}/onboarding`);
   await page.getByLabel("Full name").fill("Browser Test");
-  await page.getByLabel("College").fill("SAKEC");
+  await page.getByLabel("College").fill("Comet College");
   await page.getByLabel("City you travel from").fill("Mumbai");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "React", exact: true }).click();
