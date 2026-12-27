@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { COL, OutboxQuery, TemplateBody } from "@hackos/shared";
+import { COL, OutboxQuery, TemplateBody } from "@aura/shared";
+import { db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
-import { db } from "../../core/firebase.js";
 import { conflict, notFound } from "../../core/http.js";
 import { messagesFor } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
@@ -22,8 +22,7 @@ const outboxOf = (eventId: string) => db.collection(COL.outbox).where("eventId",
 
 outboxRouter.get("/outbox/status", requireRole("organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
-  const count = async (status: string) =>
-    (await outboxOf(eventId).where("status", "==", status).count().get()).data().count;
+  const count = (status: string) => outboxOf(eventId).where("status", "==", status).count();
   const [queued, sending, sent, failed] = await Promise.all([
     count("queued"),
     count("sending"),

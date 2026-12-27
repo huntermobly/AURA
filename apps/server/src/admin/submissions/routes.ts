@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { SubmissionSettingsBody } from "@hackos/shared";
+import { SubmissionSettingsBody } from "@aura/shared";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col, eventRef, getEvent } from "../../core/events.js";
 import { badRequest, forbidden, isoToTs, notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 
-// Submissions, admin side (plan D23). Participants submit in Phase 2 (M16).
+// Submissions, admin side (plan D23). Teams submit in the student app.
 // Mounted under /api/admin/events/:eventId.
 
 export const submissionsRouter = Router({ mergeParams: true });
@@ -33,7 +33,7 @@ submissionsRouter.put("/submissions/settings", requireRole("organizer"), async (
 
 submissionsRouter.get("/submissions", requireRole("organizer", "judge"), async (req, res) => {
   const eventId = eventIdOf(req);
-  const [subs, teams] = await Promise.all([col(eventId, "submissions").get(), col(eventId, "teams").select("name", "track").get()]);
+  const [subs, teams] = await Promise.all([col(eventId, "submissions").get(), col(eventId, "teams").get()]);
   const team = new Map(teams.docs.map((t) => [t.id, t]));
   let docs = subs.docs;
   if (req.user!.role === "judge") {

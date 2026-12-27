@@ -1,22 +1,18 @@
 {
-  "name": "@hackos/scripts",
+  "name": "@aura/scripts",
   "private": true,
   "type": "module",
   "scripts": {
-    "superadmin": "tsx bootstrap-superadmin.ts",
-    "seed": "tsx seed.ts",
-    "simulate": "tsx simulate-participant.ts",
-    "simulate:load": "tsx simulate-load.ts",
+    "superadmin": "tsx --disable-warning=ExperimentalWarning bootstrap-superadmin.ts",
+    "seed": "tsx --disable-warning=ExperimentalWarning seed.ts",
+    "load": "tsx --disable-warning=ExperimentalWarning simulate-load.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@hackos/shared": "workspace:*",
-    "firebase-admin": "14.5.0",
-    "qrcode": "^1.5.4"
+    "@aura/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@types/qrcode": "^1.5.6",
     "tsx": "^4.23.15"
   }
 }

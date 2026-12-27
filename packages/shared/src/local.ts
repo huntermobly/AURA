@@ -1,13 +1,9 @@
 // AURA runs entirely on one computer. These are the only addresses the server,
 // the two apps and the scripts talk to. Nothing here is a secret, and there is
-// no .env file: to change a port, change it here (and in firebase.json or the
-// app's vite.config.ts).
+// no .env file: to change a port, change it here (and in the app's
+// vite.config.ts).
 
 export const LOCAL = {
-  /** Firebase treats "demo-" projects as local only: they can never reach a real project. */
-  projectId: "demo-aura",
-  authEmulator: { host: "127.0.0.1", port: 9099 },
-  firestoreEmulator: { host: "127.0.0.1", port: 8080 },
   apiPort: 3000,
   apiUrl: "http://localhost:3000",
   adminUrl: "http://localhost:5173",
@@ -15,16 +11,6 @@ export const LOCAL = {
   /** The event the student app opens. `pnpm seed` creates it. */
   eventCode: "HACK26",
 } as const;
-
-/**
- * What the Firebase browser library needs to start. It refuses an empty apiKey,
- * so this is a fixed word, not a key: the local login service ignores it.
- */
-export const FIREBASE_WEB_CONFIG = {
-  apiKey: "local-only",
-  authDomain: "localhost",
-  projectId: LOCAL.projectId,
-};
 
 const MB = 1024 * 1024;
 

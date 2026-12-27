@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { AuditQuery } from "@hackos/shared";
+import { AuditQuery } from "@aura/shared";
+import type { Query } from "../../core/db.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
 import { col, page } from "../../core/events.js";
 import { isoToTs } from "../../core/http.js";
@@ -12,7 +13,7 @@ export const auditRouter = Router({ mergeParams: true });
 auditRouter.get("/audit", requireRole("organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
   const q = parseQuery(req, AuditQuery);
-  let query: FirebaseFirestore.Query = col(eventId, "audit");
+  let query: Query = col(eventId, "audit");
   if (q.actor) query = query.where("actor", "==", q.actor);
   if (q.action) query = query.where("action", "==", q.action);
   if (q.target) query = query.where("target", "==", q.target);

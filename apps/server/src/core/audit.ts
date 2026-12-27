@@ -1,6 +1,5 @@
-import { FieldValue, type Transaction, type WriteBatch } from "firebase-admin/firestore";
-import { eventPath } from "@hackos/shared";
-import { db } from "./firebase.js";
+import { eventPath } from "@aura/shared";
+import { FieldValue, db, type Transaction, type WriteBatch } from "./db.js";
 
 export interface AuditInput {
   eventId: string;
@@ -26,8 +25,8 @@ function auditDoc(a: AuditInput) {
 }
 
 /**
- * Every admin mutation calls this. Audit docs are create-only: nothing in the
- * server updates them, and the rules deny client writes.
+ * Every admin change calls this. Audit rows are only ever added: nothing in the
+ * server updates or deletes them.
  * Pass a transaction or batch to write the audit entry atomically with the change.
  */
 export async function writeAudit(a: AuditInput, tx?: Transaction | WriteBatch): Promise<void> {

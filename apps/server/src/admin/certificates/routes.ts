@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { COL, IssueCertificatesBody } from "@hackos/shared";
+import { COL, IssueCertificatesBody } from "@aura/shared";
 import { rateLimit } from "express-rate-limit";
+import { db } from "../../core/db.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
 import { config } from "../../core/config.js";
-import { db } from "../../core/firebase.js";
 import { notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 import { issueCertificates, loadCertificate, renderCertificate } from "./certificates.js";
@@ -52,6 +52,6 @@ publicCertificatesRouter.get("/:certId/pdf", async (req, res) => {
   const pdf = await renderCertificate(req.params.certId!);
   if (!pdf) throw notFound("Certificate");
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `inline; filename="hackos-certificate-${req.params.certId}.pdf"`);
+  res.setHeader("Content-Disposition", `inline; filename="aura-certificate-${req.params.certId}.pdf"`);
   res.send(Buffer.from(pdf));
 });

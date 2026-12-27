@@ -1,11 +1,10 @@
 import { Router } from "express";
-import { FieldPath } from "firebase-admin/firestore";
-import { ForceMemberBody, PageQuery, RequestStatus, TeamRequestDecisionBody, TeamStatus } from "@hackos/shared";
+import { ForceMemberBody, PageQuery, RequestStatus, TeamRequestDecisionBody, TeamStatus } from "@aura/shared";
 import { z } from "zod";
+import { ID, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
 import { col, getEvent, page } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict, notFound } from "../../core/http.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 import { lockTeams } from "./lock.js";
@@ -17,10 +16,10 @@ export const teamsRouter = Router({ mergeParams: true });
 
 teamsRouter.get("/teams", requireRole("organizer", "mentor"), async (req, res) => {
   const q = parseQuery(req, PageQuery.extend({ status: TeamStatus.optional(), track: z.string().optional() }));
-  let query = col(eventIdOf(req), "teams").orderBy(FieldPath.documentId());
+  let query = col(eventIdOf(req), "teams").orderBy(ID);
   if (q.status) query = query.where("status", "==", q.status);
   if (q.track) query = query.where("track", "==", q.track);
-  if (q.after) query = query.startAfter(q.after);
+  if (q.after) query = query.where(ID, ">", q.after);
   const snap = await query.limit(q.limit + 1).get();
   res.json(page(snap.docs.map((d) => ({ id: d.id, ...d.data() })), q.limit));
 });
@@ -31,9 +30,7 @@ teamsRouter.get("/teams/:teamId", requireRole("organizer", "mentor"), async (req
   if (!team.exists) throw notFound("Team");
   const uids = team.get("memberUids") as string[];
   const members = uids.length
-    ? await db.getAll(...uids.map((u) => col(eventId, "participants").doc(u)), {
-        fieldMask: ["name", "college", "status", "track"],
-      })
+    ? await db.getAll(...uids.map((u) => col(eventId, "participants").doc(u)))
     : [];
   res.json({ id: team.id, ...team.data(), members: members.map((m) => ({ id: m.id, ...m.data() })) });
 });

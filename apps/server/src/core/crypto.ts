@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { localKeys } from "./localKeys.js";
 
-// Phone numbers and emails are stored encrypted (AES-256-GCM) next to a keyed
-// hash used for lookups and duplicate checks (plan D3).
+// Emails are stored encrypted (AES-256-GCM) next to a keyed hash used for
+// lookups and duplicate checks (plan D3).
 
 function encKey(): Buffer {
   const key = Buffer.from(localKeys().dataEncKey, "base64");
@@ -30,30 +30,23 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Keeps digits only and assumes India (+91) for 10-digit numbers. */
-export function normalizePhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length === 10 ? `91${digits}` : digits;
-}
-
 /** Keyed SHA-256 for lookups. Same input always gives the same hash. */
 export function lookupHash(value: string): string {
   return createHmac("sha256", localKeys().hashKey).update(value).digest("hex");
 }
 
 export const hashEmail = (email: string) => lookupHash(normalizeEmail(email));
-export const hashPhone = (phone: string) => lookupHash(normalizePhone(phone));
 
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-/** High-entropy URL-safe token (enrollment links). */
+/** High-entropy URL-safe token (sign-in links and sessions). */
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");
 }
 
-/** Hides most of a phone number or email for volunteers (plan D29). */
+/** Hides most of an email for volunteers (plan D29). */
 export function mask(value: string): string {
   const at = value.indexOf("@");
   if (at > 0) return `${value[0]}***${value.slice(at)}`;

@@ -1,30 +1,20 @@
 import { Router } from "express";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { AudienceBody, ScheduleBody, type Audience } from "@hackos/shared";
+import { AudienceBody, ScheduleBody, type Audience } from "@aura/shared";
 import { z } from "zod";
+import { FieldValue, db, type Timestamp } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { resolveAudience } from "../../core/audience.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { isoToTs, notFound } from "../../core/http.js";
 import { enqueueMany } from "../../core/outbox.js";
+import { formatWhen } from "../../core/time.js";
 import { parseBody } from "../../core/validate.js";
 
 // Schedule (plan D16). Every create, change or delete notifies only the people
 // in the old and new audience.
 
 export const scheduleRouter = Router({ mergeParams: true });
-
-const fmt = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-export const formatWhen = (ts: Timestamp) => fmt.format(ts.toDate());
 
 async function notify(
   eventId: string,

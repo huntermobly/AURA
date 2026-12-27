@@ -5,16 +5,8 @@ node_modules/
 dist/
 build/
 
-# This computer's own keys and uploaded files, made by the server
+# The local database, keys and uploaded files, made by the server
 apps/server/data/
-
-# Firebase
-.firebase/
-firebase-debug.log*
-firestore-debug.log*
-database-debug.log*
-ui-debug.log*
-pubsub-debug.log*
 
 # Logs
 *.log
@@ -26,8 +18,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Firebase emulator data snapshots
-firebase/emulator-data/
-
-# Simulator device keys (scripts/simulate-participant.ts)
-scripts/.sim/
+# Playwright
+test-results/
+playwright-report/

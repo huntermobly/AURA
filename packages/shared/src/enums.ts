@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Roles live in Firebase Auth custom claims: { role, eventId } (plan 4.1).
+// Every account has one role and belongs to one event (plan 4.1).
 export const ROLES = ["superadmin", "organizer", "volunteer", "mentor", "judge", "participant"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
@@ -17,7 +17,7 @@ export const PARTICIPANT_STATUSES = [
   "rejected",
   "team_locked",
   "travel_booked",
-  "enrolled",
+
   "checked_in",
   "room_assigned",
   "submitted",
@@ -33,13 +33,10 @@ export type EligibilityResult = z.infer<typeof EligibilityResult>;
 export const EventMode = z.enum(["online", "offline", "hybrid"]);
 export type EventMode = z.infer<typeof EventMode>;
 
-export const EnrollmentStatus = z.enum(["invited", "enrolled", "revoked"]);
-export type EnrollmentStatus = z.infer<typeof EnrollmentStatus>;
-
 export const TeamStatus = z.enum(["forming", "locked"]);
 export const TeamChangeType = z.enum(["join", "leave", "replace"]);
 export const RequestStatus = z.enum(["pending", "approved", "rejected"]);
-export const DuplicateMatchType = z.enum(["phone", "email", "fuzzy"]);
+export const DuplicateMatchType = z.enum(["email", "fuzzy"]);
 export const DuplicateStatus = z.enum(["open", "merged", "dismissed"]);
 export const WaitlistStatus = z.enum(["waiting", "offered", "accepted", "declined", "expired"]);
 export const ReplacementStatus = z.enum([
@@ -50,26 +47,6 @@ export const ReplacementStatus = z.enum([
   "waitlist",
   "failed",
 ]);
-
-// Check-ins (Samrat's guide 6.5). Reject reasons are listed in check order.
-export const CHECKIN_REJECT_REASONS = [
-  "BAD_QR",
-  "FORGED_ID",
-  "WRONG_EVENT",
-  "EXPIRED",
-  "NOT_IN_ROSTER",
-  "REVOKED",
-  "KEY_MISMATCH",
-  "STALE_CHALLENGE",
-  "DEVICE_MISMATCH",
-] as const;
-export const CheckinRejectReason = z.enum(CHECKIN_REJECT_REASONS);
-export type CheckinRejectReason = z.infer<typeof CheckinRejectReason>;
-
-export const CheckinMethod = z.enum(["qr", "manual", "code"]);
-export type CheckinMethod = z.infer<typeof CheckinMethod>;
-export const CheckinResult = z.enum(["valid", "duplicate", "rejected"]);
-export type CheckinResult = z.infer<typeof CheckinResult>;
 
 // Outbox (plan 4.4).
 /** Messages are shown inside the app; nothing is sent out of this computer. */

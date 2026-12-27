@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { AddWaitlistBody, ReplacementApproveBody, ReplacementStatus, WithdrawBody } from "@hackos/shared";
+import { AddWaitlistBody, ReplacementApproveBody, ReplacementStatus, WithdrawBody } from "@aura/shared";
 import { z } from "zod";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
 import { col } from "../../core/events.js";

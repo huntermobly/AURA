@@ -1,21 +1,14 @@
-import { FieldValue, Timestamp, type BulkWriter } from "firebase-admin/firestore";
-import { COL, DOC, eventPath } from "@hackos/shared";
-import {
-  encrypt,
-  hashEmail,
-  hashPhone,
-  lookupHash,
-  normalizeEmail,
-  normalizePhone,
-} from "../../apps/server/src/core/crypto.js";
-import { LOCAL } from "@hackos/shared/local";
-import { auth, db } from "../../apps/server/src/core/firebase.js";
+import { COL, DOC, eventPath } from "@aura/shared";
+import { FieldValue, Timestamp, db, type DocumentReference, type WriteBatch } from "../../apps/server/src/core/db.js";
+import { emailFields, hashPassword } from "../../apps/server/src/core/accounts.js";
+import { hashEmail, lookupHash } from "../../apps/server/src/core/crypto.js";
+import { LOCAL } from "@aura/shared/local";
 import { stats } from "../../apps/server/src/core/stats.js";
 import { clearUploads, storeFile } from "../../apps/server/src/core/uploads.js";
 import { avatarSvg, deckPdf } from "./demo-files.js";
 import { seedExtras } from "./seed-extras.js";
 
-// Realistic seed data for the emulator (plan D7): 1 event, 200 participants
+// Realistic seed data for the local database (plan D7): 1 event, 200 participants
 // (with planted duplicates and ineligible people), 50 teams, 10 rooms,
 // 6 arrival slots, 5 mentors, 5 judges, 10 volunteers, a rubric and sample
 // submissions with a small deck each. Pictures and decks are made here, so it
@@ -23,9 +16,10 @@ import { seedExtras } from "./seed-extras.js";
 // same data.
 
 export const SEED_EVENT_CODE = LOCAL.eventCode;
-export const SUPERADMIN_EMAIL = "superadmin@hackos.test";
+export const SUPERADMIN_EMAIL = "superadmin@aura.test";
 
-const PASSWORD = "hackos-dev-123";
+export const DEMO_STUDENT_EMAIL = "participant@aura.test";
+const PASSWORD = "aura-dev-123";
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number) {
@@ -139,7 +133,7 @@ const SKILLS = [
   "data",
   "ui",
   "backend",
-  "firebase",
+  "sql",
   "go",
 ] as const;
 export const SEED_TRACKS = ["AI", "FinTech", "HealthTech", "Open"] as const;
@@ -189,69 +183,21 @@ export interface SeedSummary {
   harshJudge: string;
 }
 
-/** Wipes the local database, logins and uploaded files. */
-export async function resetEmulators() {
-  const { projectId, firestoreEmulator: fs, authEmulator: au } = LOCAL;
-  await fetch(`http://${fs.host}:${fs.port}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: "DELETE" });
-  await fetch(`http://${au.host}:${au.port}/emulator/v1/projects/${projectId}/accounts`, { method: "DELETE" });
+/** Wipes the local database and the uploaded files. */
+export async function resetDatabase() {
+  await db.wipe();
   await clearUploads();
 }
 
-async function superAdmin(w: BulkWriter) {
-  const email = SUPERADMIN_EMAIL;
-  let user;
-  try {
-    user = await auth.getUserByEmail(email);
-  } catch {
-    user = await auth.createUser({ email, password: PASSWORD, displayName: "Super Admin", emailVerified: true });
-  }
-  await auth.setCustomUserClaims(user.uid, { role: "superadmin", eventId: "*" });
-  w.set(db.collection(COL.users).doc(user.uid), {
-    name: user.displayName ?? email,
-    role: "superadmin",
-    eventId: "*",
-    emailHash: hashEmail(email),
-    emailEnc: encrypt(email),
-    skills: [],
-  });
-  return { role: "superadmin", email, uid: user.uid };
-}
-
-async function staffUser(
-  role: string,
-  email: string,
-  name: string,
-  eventId: string,
-  w: BulkWriter,
-  extra: Record<string, unknown> = {},
-) {
-  let user;
-  try {
-    user = await auth.getUserByEmail(email);
-  } catch {
-    user = await auth.createUser({
-      email,
-      password: PASSWORD,
-      displayName: name,
-      emailVerified: true,
-    });
-  }
-  await auth.setCustomUserClaims(user.uid, { role, eventId });
-  w.set(db.collection(COL.users).doc(user.uid), {
-    name,
-    role,
-    eventId,
-    emailHash: hashEmail(email),
-    emailEnc: encrypt(email),
-    skills: [],
-    disabled: false,
-    ...extra,
-  });
-  return user.uid;
+/** Adds an account and reserves its email. */
+function account(w: WriteBatch, uid: string, email: string, data: Record<string, unknown>) {
+  w.set(db.collection(COL.users).doc(uid), { skills: [], ...data, ...emailFields(email), createdAt: FieldValue.serverTimestamp() });
+  w.set(db.doc(DOC.uniqueKey(hashEmail(email))), { uid, createdAt: FieldValue.serverTimestamp() });
 }
 
 export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<SeedSummary> {
   const r = rng(opts.seed ?? 2026);
+  const passwordHash = await hashPassword(PASSWORD);
   const now = opts.now ?? new Date();
   const day = 24 * 60 * 60_000;
   const at = (ms: number) => Timestamp.fromMillis(now.getTime() + ms);
@@ -260,9 +206,9 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   const eventRef = db.collection(COL.events).doc();
   const eventId = eventRef.id;
   const startAt = now.getTime() + 7 * day;
-  const w = db.bulkWriter();
+  const w = db.batch();
   w.set(eventRef, {
-    name: "HACKOS Demo Hackathon 2026",
+    name: "AURA Demo Hackathon 2026",
     code: SEED_EVENT_CODE,
     mode: "offline",
     startAt: at(7 * day),
@@ -279,13 +225,12 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
       },
     ],
     eligibilityRules: {
-      allowedYears: [1, 2, 3, 4],
+      allowedYears: [1, 2, 3, 4, 5], // 5 = postgraduate
       allowedColleges: [...SEED_COLLEGES],
       requiredFields: ["college", "city"],
     },
     deadlines: { teamLock: at(5 * day), submission: at(9 * day - 8 * 3600_000) },
     leaderboardVisible: false,
-    rosterVersion: 1,
   });
   w.set(db.doc(DOC.liveStats(eventId)), stats.initial());
   w.set(db.doc(DOC.rubric(eventId)), {
@@ -325,7 +270,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
     w.set(ref, { ...room, occupied: 0 });
   }
   const slotIds: string[] = [];
-  const slotDocs: { ref: FirebaseFirestore.DocumentReference; doc: Record<string, unknown> }[] = [];
+  const slotDocs: { ref: DocumentReference; doc: Record<string, unknown> }[] = [];
   for (let i = 0; i < 6; i++) {
     const ref = db.collection(eventPath(eventId, "slots")).doc(`slot${i + 1}`);
     slotIds.push(ref.id);
@@ -343,30 +288,25 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
 
   // ---------- staff ----------
   const staff: SeedSummary["staff"] = [];
-  const add = async (role: string, i: number, extra: Record<string, unknown> = {}) => {
-    const email = `${role}${i}@hackos.test`;
-    const uid = await staffUser(
-      role,
-      email,
-      `${role[0]!.toUpperCase()}${role.slice(1)} ${i}`,
-      eventId,
-      w,
-      extra,
-    );
+  const add = (role: string, i: number, extra: Record<string, unknown> = {}) => {
+    const email = `${role}${i}@aura.test`;
+    const uid = db.collection(COL.users).doc().id;
+    account(w, uid, email, { name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i}`, role, eventId, passwordHash, disabled: false, ...extra });
     staff.push({ role, email, uid });
     return uid;
   };
-  const sa = await superAdmin(w);
-  if (sa) staff.push(sa);
-  await add("organizer", 1);
+  const superUid = db.collection(COL.users).doc().id;
+  account(w, superUid, SUPERADMIN_EMAIL, { name: "Super Admin", role: "superadmin", eventId: "*", passwordHash });
+  staff.push({ role: "superadmin", email: SUPERADMIN_EMAIL, uid: superUid });
+  add("organizer", 1);
   const mentors = [];
-  for (let i = 1; i <= 5; i++) mentors.push(await add("mentor", i));
+  for (let i = 1; i <= 5; i++) mentors.push(add("mentor", i));
   const judges = [];
-  for (let i = 1; i <= 5; i++) judges.push(await add("judge", i));
+  for (let i = 1; i <= 5; i++) judges.push(add("judge", i));
   for (let i = 1; i <= 10; i++) {
     const pin = String(100000 + i); // 100001 … 100010 (dev only)
     const key = lookupHash(`pin:${eventId}:${pin}`);
-    const uid = await add("volunteer", i, { pinKey: key });
+    const uid = add("volunteer", i, { pinKey: key });
     w.set(db.collection(eventPath(eventId, "volunteerPins")).doc(key), {
       uid,
       createdAt: FieldValue.serverTimestamp(),
@@ -389,8 +329,8 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
     const uid = `p${String(n).padStart(3, "0")}`;
     // Planted eligibility problems.
     if (n % 41 === 0) {
-      year = 5;
-      ineligible.push({ uid, why: "year 5 → rejected" });
+      year = 6;
+      ineligible.push({ uid, why: "year 6 → rejected" });
     } else if (n % 53 === 0) {
       college = r.pick(OTHER_COLLEGES);
       ineligible.push({ uid, why: "college not on list → flagged" });
@@ -409,27 +349,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
 
   // Stable participant login for the local participant dashboard.
   const demoParticipant = all[0]!;
-  const demoEmail = "participant@hackos.test";
-  await auth
-    .createUser({
-      uid: demoParticipant.uid,
-      email: demoEmail,
-      password: PASSWORD,
-      displayName: demoParticipant.name,
-      emailVerified: true,
-    })
-    .catch(async () => {
-      const existing = await auth.getUser(demoParticipant.uid);
-      await auth.updateUser(existing.uid, {
-        email: demoEmail,
-        password: PASSWORD,
-        displayName: demoParticipant.name,
-        emailVerified: true,
-      });
-    });
-  await auth.setCustomUserClaims(demoParticipant.uid, { role: "participant", eventId });
-
-  // Planted duplicates: 4 fuzzy (typo'd name, same college, new phone/email) and
+  // Planted duplicates: 4 fuzzy (typo'd name, same college, new email) and
   // 2 with the same email (as if imported before uniqueness checks existed).
   const plantedDuplicates: SeedSummary["plantedDuplicates"] = [];
   const solos = all.filter((p) => p.teamIdx === null);
@@ -451,7 +371,6 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
 
   const emailOf = (p: (typeof all)[number]) =>
     `${p.first}.${p.last}.${p.uid}@students.test`.toLowerCase();
-  const phoneOf = (i: number) => `98${String(20000000 + i * 7919).slice(-8)}`;
 
   const teamIds = teamSizes.map((_, t) => `team${String(t + 1).padStart(2, "0")}`);
   const teamTracks = teamSizes.map(() => r.pick(SEED_TRACKS));
@@ -465,10 +384,10 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   );
 
   all.forEach((p, i) => {
-    const email = sameEmailAs.has(p.uid)
-      ? emailOf(all.find((x) => x.uid === sameEmailAs.get(p.uid))!)
-      : emailOf(p);
-    const phone = phoneOf(i);
+    // The first person is the demo student, who signs in with a password.
+    const isDemo = p === demoParticipant;
+    const email = isDemo ? DEMO_STUDENT_EMAIL : emailOf(all.find((x) => x.uid === sameEmailAs.get(p.uid)) ?? p);
+
     const skills = r.sample(SKILLS, r.int(2, 4));
     const teamId = p.teamIdx === null ? undefined : teamIds[p.teamIdx];
     const track = p.teamIdx === null ? r.pick(SEED_TRACKS) : teamTracks[p.teamIdx];
@@ -477,10 +396,8 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
 
     w.set(db.collection(COL.users).doc(p.uid), {
       name: p.name,
-      emailHash: hashEmail(email),
-      emailEnc: encrypt(normalizeEmail(email)),
-      phoneHash: hashPhone(phone),
-      phoneEnc: encrypt(normalizePhone(phone)),
+      ...emailFields(email),
+      passwordHash: isDemo ? passwordHash : undefined,
       college: p.college,
       year: p.year,
       city: p.city,
@@ -491,15 +408,11 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
       eventId,
     });
     if (!sameEmailAs.has(p.uid)) {
-      w.set(db.doc(DOC.uniqueKey("email", hashEmail(email))), {
+      w.set(db.doc(DOC.uniqueKey(hashEmail(email))), {
         uid: p.uid,
         createdAt: FieldValue.serverTimestamp(),
       });
     }
-    w.set(db.doc(DOC.uniqueKey("phone", hashPhone(phone))), {
-      uid: p.uid,
-      createdAt: FieldValue.serverTimestamp(),
-    });
 
     const doc: Record<string, unknown> = {
       name: p.name,
@@ -507,7 +420,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
       registeredAt: Timestamp.fromMillis(registeredBase + i * 3600_000),
       status: "registered",
       track,
-      rosterVersion: 1,
+
       // Solos 6+ (not the planted duplicates) book slots and open themselves to replacement.
       slotId: isSolo
         ? soloIdx >= 6
@@ -536,13 +449,14 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   const teamName = (t: number) =>
     `${TEAM_WORDS[t % TEAM_WORDS.length]} ${TEAM_WORDS_2[Math.floor(t / TEAM_WORDS.length) % TEAM_WORDS_2.length]}`;
   const repoOf = (t: number) => teamName(t).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const members = (t: number) => all.filter((p) => p.teamIdx === t).map((p) => p.uid);
   teamSizes.forEach((_, t) => {
-    const members = all.filter((p) => p.teamIdx === t).map((p) => p.uid);
     w.set(db.collection(eventPath(eventId, "teams")).doc(teamIds[t]!), {
       name: teamName(t),
       inviteCode: `T${String(t + 1).padStart(2, "0")}${r.int(1000, 9999)}`,
-      leaderUid: members[0],
-      memberUids: members,
+      leaderUid: members(t)[0],
+      memberUids: members(t),
+      createdAt: Timestamp.fromMillis(registeredBase + t * 3600_000),
       track: teamTracks[t],
       status: "forming",
       repo: t < SUBMISSIONS ? repoOf(t) : undefined,
@@ -568,7 +482,8 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
     const sub = {
       repo: repoOf(t),
       pptUrl: await storeFile(eventId, "submissions", `${teamId}.pdf`, deck),
-      submittedAt: at(9 * day - 9 * 3600_000),
+      submittedAt: at(-(t + 1) * 3600_000),
+      submittedBy: members(t)[0],
       version: 1,
       receiptId: `RCPT-${teamId.toUpperCase()}-1`,
     };
@@ -579,7 +494,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
     );
   }
 
-  await w.close();
+  await w.commit();
   const { harshJudge } = await seedExtras({
     eventId,
     startAt,

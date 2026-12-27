@@ -1,11 +1,17 @@
-import { FieldValue, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, type DocumentSnapshot, type Transaction } from "../../core/db.js";
 import { col } from "../../core/events.js";
 import { conflict, notFound } from "../../core/http.js";
 
-// Team membership changes inside a transaction. Used by the admin team routes
-// and the replacement engine; Manthan's participant routes use them in Phase 2.
-// All reads happen before any write, as Firestore transactions require.
+// Team membership changes inside a transaction. Used by the admin team routes,
+// the replacement engine and the student app's routes. All reads happen before
+// any write, as transactions require.
 
+/** Stops people who were rejected, merged away or withdrew from joining teams and booking slots. */
+export function assertCanTakePart(p: DocumentSnapshot) {
+  if (p.get("mergedInto")) throw conflict("This record was merged into another");
+  if (p.get("status") === "rejected") throw conflict("Your registration was not accepted, so you can't do this");
+  if (p.get("withdrawnAt")) throw conflict("You withdrew from the event. Ask an organizer to add you back.");
+}
 export interface MembershipOptions {
   teamMax: number;
   /** Admin force-add: allowed on locked teams and above the size limit. */
@@ -29,12 +35,14 @@ export async function addMemberTx(
 
   const members = team.get("memberUids") as string[];
   if (!opts.force) {
+    assertCanTakePart(p);
     if (team.get("status") === "locked") throw conflict("Team is locked");
     if (members.length >= opts.teamMax) throw conflict(`Team is full (max ${opts.teamMax})`);
   }
   return () => {
-    tx.update(teamRef, { memberUids: FieldValue.arrayUnion(uid) });
-    const update: Record<string, unknown> = { teamId };
+    // The first person in an empty team leads it.
+    tx.update(teamRef, { memberUids: FieldValue.arrayUnion(uid), ...(members.length ? {} : { leaderUid: uid }) });
+    const update: Record<string, unknown> = { teamId, withdrawnAt: FieldValue.delete() };
     if (team.get("track")) update.track = team.get("track");
     if (team.get("status") === "locked" && p.get("status") === "eligible") update.status = "team_locked";
     tx.update(pRef, update);
@@ -60,7 +68,7 @@ export async function removeMemberTx(
   return () => {
     const rest = members.filter((m) => m !== uid);
     const update: Record<string, unknown> = { memberUids: rest };
-    if (team.get("leaderUid") === uid && rest[0]) update.leaderUid = rest[0];
+    if (team.get("leaderUid") === uid) update.leaderUid = rest[0] ?? FieldValue.delete();
     tx.update(teamRef, update);
     if (p?.exists) {
       const pUpdate: Record<string, unknown> = { teamId: FieldValue.delete() };

@@ -1,10 +1,8 @@
-import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, db, type DocumentSnapshot, type Transaction } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
-import { col, eventRef } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
+import { col } from "../../core/events.js";
 import { conflict, notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
-import { bumpRoster, bumpRosterTx } from "../digital-id/roster.js";
 
 // Room allotment (plan D12).
 
@@ -138,7 +136,7 @@ export async function runAllotment(eventId: string, actor: string): Promise<Allo
   // Write only what changed. Anyone not placed in this run (no slot booked,
   // merged, withdrawn) loses an old seat, except checked-in people, who keep theirs.
   const changed: string[] = [];
-  const writer = db.bulkWriter();
+  const writer = db.batch();
   for (const p of partSnap.docs) {
     if (isActive(p) && p.get("checkedInAt")) continue;
     const a = assignments.get(p.id) ?? null;
@@ -151,9 +149,7 @@ export async function runAllotment(eventId: string, actor: string): Promise<Allo
     if (r.taken.size > r.capacity) result.capacityViolations++;
     writer.update(col(eventId, "rooms").doc(r.id), { occupied: r.taken.size });
   }
-  await writer.close();
-  if (changed.length) await bumpRoster(eventId, changed);
-
+  await writer.commit();
   await writeAudit({
     eventId,
     actor,
@@ -166,18 +162,17 @@ export async function runAllotment(eventId: string, actor: string): Promise<Allo
 }
 
 /** Seat numbers in use in a room, read inside a transaction. */
-async function takenSeats(tx: FirebaseFirestore.Transaction, eventId: string, roomId: string) {
+async function takenSeats(tx: Transaction, eventId: string, roomId: string) {
   const snap = await tx.get(col(eventId, "participants").where("roomId", "==", roomId));
   return new Set(snap.docs.map((d) => seatNumber(d.get("seat"))).filter((n): n is number => n !== null));
 }
 
 /**
  * Late booking: seats one participant next to their team if there's room,
- * otherwise in the best room with a free seat. Manthan calls this after slot booking.
+ * otherwise in the best room with a free seat.
  */
 export async function allotOne(eventId: string, uid: string): Promise<{ roomId: string; seat: string } | null> {
   const result = await db.runTransaction(async (tx) => {
-    const eventSnap = await tx.get(eventRef(eventId));
     const p = await tx.get(col(eventId, "participants").doc(uid));
     if (!p.exists) throw notFound("Participant");
     if (p.get("roomId")) return { roomId: p.get("roomId") as string, seat: p.get("seat") as string, existing: true };
@@ -200,7 +195,6 @@ export async function allotOne(eventId: string, uid: string): Promise<{ roomId: 
     const seat = seatLabel(room, nextSeat(room));
     tx.update(p.ref, { roomId: room.id, seat });
     tx.update(col(eventId, "rooms").doc(room.id), { occupied: room.taken.size });
-    bumpRosterTx(tx, eventSnap, [uid]);
     return { roomId: room.id, seat, existing: false };
   });
   if (result && !result.existing) {
@@ -213,7 +207,6 @@ export async function allotOne(eventId: string, uid: string): Promise<{ roomId: 
 /** Organizer moves someone to another room (reason required, audited). */
 export async function moveParticipant(eventId: string, uid: string, roomId: string, actor: string, reason: string) {
   return db.runTransaction(async (tx) => {
-    const eventSnap = await tx.get(eventRef(eventId));
     const p = await tx.get(col(eventId, "participants").doc(uid));
     const target = await tx.get(col(eventId, "rooms").doc(roomId));
     if (!p.exists) throw notFound("Participant");
@@ -230,7 +223,7 @@ export async function moveParticipant(eventId: string, uid: string, roomId: stri
     tx.update(p.ref, { roomId, seat });
     tx.update(target.ref, { occupied: taken.size });
     if (fromId && fromTaken) tx.update(col(eventId, "rooms").doc(fromId), { occupied: Math.max(0, fromTaken.size - 1) });
-    bumpRosterTx(tx, eventSnap, [uid]);
+
     await writeAudit(
       {
         eventId,
@@ -257,19 +250,17 @@ export async function rebalanceDueSlots(eventId: string, now = Date.now()) {
   const out = { slots: due.length, released: 0, seated: 0 };
   if (!due.length) return out;
 
-  const changed: string[] = [];
   for (const slot of due) {
     const noShows = await col(eventId, "participants").where("slotId", "==", slot.id).get();
-    const writer = db.bulkWriter();
+    const writer = db.batch();
     for (const p of noShows.docs) {
       if (p.get("checkedInAt") || !p.get("roomId")) continue;
       writer.update(p.ref, { roomId: FieldValue.delete(), seat: FieldValue.delete() });
       writer.update(col(eventId, "rooms").doc(p.get("roomId")), { occupied: FieldValue.increment(-1) });
-      changed.push(p.id);
       out.released++;
     }
     writer.update(slot.ref, { rebalancedAt: FieldValue.serverTimestamp() });
-    await writer.close();
+    await writer.commit();
   }
 
   const late = await col(eventId, "participants").where("checkedInAt", "!=", null).get();
@@ -279,7 +270,6 @@ export async function rebalanceDueSlots(eventId: string, now = Date.now()) {
     if (seated) out.seated++;
   }
 
-  if (changed.length) await bumpRoster(eventId, changed);
   await writeAudit({ eventId, actor: "system", action: "allotment.rebalance", target: eventId, after: out });
   stats.recomputeSoon(eventId);
   return out;

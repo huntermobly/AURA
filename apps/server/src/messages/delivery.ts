@@ -1,6 +1,5 @@
-import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
-import { COL } from "@hackos/shared";
-import { db } from "../core/firebase.js";
+import { COL } from "@aura/shared";
+import { FieldValue, Timestamp, db, type DocumentSnapshot } from "../core/db.js";
 import { wantsMessage } from "../core/prefs.js";
 import { stats } from "../core/stats.js";
 import { render } from "../core/templates.js";
@@ -36,11 +35,11 @@ export async function recoverStaleLocks(now = Date.now()) {
     .where("lockedAt", "<", Timestamp.fromMillis(now - STALE_MS))
     .limit(100)
     .get();
-  const writer = db.bulkWriter();
+  const writer = db.batch();
   for (const d of stale.docs) {
     void writer.update(d.ref, { status: "queued", lockedBy: FieldValue.delete(), lockedAt: FieldValue.delete() });
   }
-  await writer.close();
+  await writer.commit();
   return stale.size;
 }
 

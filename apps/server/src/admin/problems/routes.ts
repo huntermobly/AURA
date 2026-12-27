@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { ProblemBody } from "@hackos/shared";
+import { ProblemBody } from "@aura/shared";
+import { db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { badRequest, conflict, isoToTs, notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 import { releaseProblem } from "./problems.js";

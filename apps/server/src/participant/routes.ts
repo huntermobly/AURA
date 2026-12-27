@@ -1,28 +1,31 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
-import { isLocalUploadUrl } from "@hackos/shared/local";
+import { SkillList } from "@aura/shared";
+import { isLocalUploadUrl } from "@aura/shared/local";
+import { FieldValue, Timestamp, db, type DocumentSnapshot } from "../core/db.js";
 import { allotOne } from "../admin/allotment/allotment.service.js";
-import { completeEnrollment, enrollWithToken, reissueId } from "../admin/digital-id/credentials.js";
+
 import { runEligibility } from "../admin/eligibility/engine.js";
 import { accept, decline, onWithdraw } from "../admin/replacement/replacement.service.js";
 import { respondToOffer } from "../admin/replacement/waitlist.js";
 import { detectDuplicates } from "../admin/registrations/duplicates.js";
-import { decrypt, encrypt, hashEmail, normalizeEmail } from "../core/crypto.js";
+import { assertCanTakePart } from "../admin/teams/membership.js";
+import { changeEmailTx } from "../core/accounts.js";
 import { col, eventRef, getEvent } from "../core/events.js";
-import { db } from "../core/firebase.js";
-import { issueFoodPass } from "../core/foodpass.js";
-import { conflict, forbidden, notFound } from "../core/http.js";
-import { enqueue } from "../core/outbox.js";
-import { strictLimiter } from "../core/rateLimit.js";
+
+import { badRequest, conflict, forbidden, notFound } from "../core/http.js";
+import { enqueue, enqueueMany } from "../core/outbox.js";
+import { formatWhen } from "../core/time.js";
+
+import { stats } from "../core/stats.js";
 import { saveUpload } from "../core/uploads.js";
 import { parseBody } from "../core/validate.js";
-import { claimByEmail, OtpRequest, OtpVerify, requestOtp, verifyOtp } from "./auth.js";
+
 import { requireParticipant } from "./middleware.js";
 import { createTeam, joinTeam, leaveTeam } from "./team.js";
 import { matchTravelCircles } from "./circles.js";
-import { registerPortalRoutes } from "./portal.js";
+import { assertTrack, registerPortalRoutes } from "./portal.js";
 
 const body =
   <T extends z.ZodType>(schema: T) =>
@@ -34,17 +37,9 @@ const uploadUrl = z.url().refine(isLocalUploadUrl, "Upload the file through the 
 const iso = z.iso.datetime({ offset: true });
 const participant = (eventId: string, uid: string) => col(eventId, "participants").doc(uid);
 const mine = (req: Express.Request) => ({ eventId: req.user!.eventId, uid: req.user!.uid });
-const data = (d: FirebaseFirestore.DocumentSnapshot) => ({ id: d.id, ...d.data() });
+const data = (d: DocumentSnapshot) => ({ id: d.id, ...d.data() });
 
 export const participantPublicRouter = Router();
-participantPublicRouter.post("/auth/otp/request", strictLimiter, async (req, res) => {
-  const b = body(OtpRequest)(req);
-  res.status(202).json(await requestOtp(b.phone, b.eventId));
-});
-participantPublicRouter.post("/auth/otp/verify", strictLimiter, async (req, res) => {
-  const b = body(OtpVerify)(req);
-  res.json(await verifyOtp(b.phone, b.eventId, b.code));
-});
 /** Public: the event behind a code (the app needs its ID before login). */
 participantPublicRouter.get("/public/event", async (req, res) => {
   const code = z.string().trim().min(1).parse(req.query.code).toUpperCase();
@@ -53,17 +48,6 @@ participantPublicRouter.get("/public/event", async (req, res) => {
   if (!e) throw notFound("Event");
   res.json({ id: e.id, name: e.get("name"), code: e.get("code"), mode: e.get("mode"), startAt: e.get("startAt"), endAt: e.get("endAt"), tracks: e.get("tracks"), venue: (e.get("content") as { venue?: string } | undefined)?.venue ?? "" });
 });
-/** Email-link fallback (M5): swap a fresh email-link session for the participant account. */
-participantPublicRouter.post("/auth/email/claim", strictLimiter, async (req, res) => {
-  const header = req.headers.authorization ?? "";
-  const { eventId } = body(z.object({ eventId: id }))(req);
-  res.json(await claimByEmail(header.startsWith("Bearer ") ? header.slice(7) : "", eventId));
-});
-participantPublicRouter.post("/enroll", strictLimiter, async (req, res) => {
-  const b = body(z.object({ eventId: id, token: id, devicePubKey: id }))(req);
-  res.json(await enrollWithToken(b.eventId, b.token, b.devicePubKey));
-});
-
 export const participantRouter = Router();
 participantRouter.use(requireParticipant);
 
@@ -73,13 +57,9 @@ participantRouter.get("/me", async (req, res) => {
     db.collection("users").doc(uid).get(),
     participant(eventId, uid).get(),
   ]);
-  // Never send hashes or ciphertext; the email goes out decrypted for the owner.
-  const raw = u.data();
-  const profile = raw
-    ? Object.fromEntries(Object.entries(raw).filter(([k]) => !/(Enc|Hash)$/.test(k)))
-    : null;
-  if (profile && typeof raw?.emailEnc === "string") profile.email = decrypt(raw.emailEnc);
-  res.json({ uid, profile, registration: p.data() ?? null });
+  // Never send hashes or encrypted values; the email goes out readable for its owner.
+  const { emailEnc: _enc, emailHash: _hash, passwordHash, ...profile } = u.data() ?? {};
+  res.json({ uid, profile: { ...profile, email: req.user!.email, hasPassword: Boolean(passwordHash) }, registration: p.data() ?? null });
 });
 participantRouter.get("/status", async (req, res) => {
   const { eventId, uid } = mine(req);
@@ -96,14 +76,6 @@ participantRouter.get("/status", async (req, res) => {
   });
 });
 
-// A signed-in participant may bind the current browser/device to their own ID.
-// The private key never leaves the browser; only its public key is sent here.
-participantRouter.post("/id/enroll", strictLimiter, async (req, res) => {
-  const { eventId, uid } = mine(req);
-  const { devicePubKey } = body(z.object({ devicePubKey: id }))(req);
-  res.json(await completeEnrollment(eventId, uid, devicePubKey));
-});
-
 participantRouter.put("/registration", async (req, res) => {
   const b = body(
     z.object({
@@ -112,36 +84,21 @@ participantRouter.put("/registration", async (req, res) => {
       college: z.string().trim().min(1),
       year: z.number().int().min(1).max(8),
       city: z.string().trim().min(1),
-      skills: z.array(z.string().trim().min(1)).max(30),
+      skills: SkillList,
       track: id,
       githubUsername: z.string().trim().optional(),
       photoUrl: uploadUrl.optional(),
     }),
   )(req);
   const { eventId, uid } = mine(req);
-  const email = normalizeEmail(b.email);
-  const emailHash = hashEmail(email);
+  await assertTrack(eventId, b.track);
   await db.runTransaction(async (tx) => {
-    const unique = db.collection("uniqueKeys").doc(`email_${emailHash}`);
-    const results = await tx.getAll(unique, participant(eventId, uid));
-    const key = results[0]!;
-    const existing = results[1]!;
-    if (key.exists && key.get("uid") !== uid) throw conflict("Email is already registered");
-    const user = {
-      name: b.name,
-      emailHash,
-      emailEnc: encrypt(email),
-      college: b.college,
-      year: b.year,
-      city: b.city,
-      skills: b.skills,
-      githubUsername: b.githubUsername,
-      photoUrl: b.photoUrl,
-      role: "participant",
-      eventId,
-    };
-    tx.set(db.collection("users").doc(uid), user, { merge: true });
-    tx.set(unique, { uid, createdAt: FieldValue.serverTimestamp() }, { merge: true });
+    const existing = await tx.get(participant(eventId, uid));
+    if (existing.get("teamId") && existing.get("track") !== b.track) throw conflict("Your track follows your team");
+    const saveEmail = await changeEmailTx(tx, uid, b.email);
+    const { email: _email, track: _track, ...profile } = b;
+    tx.set(db.collection("users").doc(uid), { ...profile, role: "participant", eventId }, { merge: true });
+    saveEmail();
     tx.set(
       participant(eventId, uid),
       {
@@ -150,7 +107,6 @@ participantRouter.put("/registration", async (req, res) => {
         track: b.track,
         status: existing.get("status") ?? "registered",
         registeredAt: existing.get("registeredAt") ?? FieldValue.serverTimestamp(),
-        rosterVersion: existing.get("rosterVersion") ?? 0,
       },
       { merge: true },
     );
@@ -212,6 +168,14 @@ participantRouter.post("/team-requests", async (req, res) => {
       reason: z.string().optional(),
     }),
   )(req);
+  const [team, p] = await db.getAll(col(eventId, "teams").doc(b.teamId), participant(eventId, uid));
+  if (!team!.exists) throw notFound("Team");
+  if (b.type === "join") {
+    assertCanTakePart(p!);
+    if (p!.get("teamId")) throw conflict("You're already in a team");
+  } else if (p!.get("teamId") !== b.teamId) throw conflict("You're not in this team");
+  const open = await col(eventId, "teamChangeRequests").where("uid", "==", uid).where("teamId", "==", b.teamId).where("status", "==", "pending").count();
+  if (open) throw conflict("You already have an open request for this team");
   const ref = await col(eventId, "teamChangeRequests").add({
     ...b,
     uid,
@@ -220,97 +184,104 @@ participantRouter.post("/team-requests", async (req, res) => {
   });
   res.status(201).json({ id: ref.id });
 });
-participantRouter.get("/teams/mine", async (req, res) => {
-  const { eventId, uid } = mine(req);
-  const p = await participant(eventId, uid).get();
-  const teamId = p.get("teamId");
-  if (!teamId) return res.json(null);
-  const t = await col(eventId, "teams").doc(teamId).get();
-  res.json(data(t));
-});
-
+/** People without a team who can still join one, best fit first: skills I don't have, then the same track. */
 participantRouter.get("/matching", async (req, res) => {
   const { eventId, uid } = mine(req);
-  const [me, users, parts] = await Promise.all([
+  const [meUser, me, free] = await Promise.all([
     db.collection("users").doc(uid).get(),
-    db
-      .collection("users")
-      .where("eventId", "==", eventId)
-      .where("role", "==", "participant")
-      .limit(100)
+    participant(eventId, uid).get(),
+    col(eventId, "participants")
+      .where("teamId", "==", null)
+      .where("withdrawnAt", "==", null)
+      .where("mergedInto", "==", null)
+      .where("status", "!=", "rejected")
       .get(),
-    col(eventId, "participants").get(),
   ]);
-  const mineSkills = new Set<string>(
-    ((me.get("skills") as string[]) ?? []).map((s) => s.toLowerCase()),
-  );
-  const pMap = new Map(parts.docs.map((p) => [p.id, p]));
-  const suggestions = users.docs
-    .filter((u) => u.id !== uid && !pMap.get(u.id)?.get("teamId"))
-    .map((u) => {
+  const mySkills = new Set(((meUser.get("skills") as string[]) ?? []).map((s) => s.toLowerCase()));
+  const others = free.docs.filter((p) => p.id !== uid);
+  const users = await db.getAll(...others.map((p) => db.collection("users").doc(p.id)));
+  const suggestions = others
+    .map((p, i) => {
+      const u = users[i]!;
       const skills = (u.get("skills") as string[]) ?? [];
-      const complement = skills.filter((s) => !mineSkills.has(s.toLowerCase())).length;
-      const sameTrack = pMap.get(u.id)?.get("track") === pMap.get(uid)?.get("track");
+      const missing = skills.filter((s) => !mySkills.has(s.toLowerCase()));
+      const sameTrack = p.get("track") === me.get("track");
       return {
-        uid: u.id,
-        name: u.get("name"),
-        college: u.get("college") ?? null,
+        uid: p.id,
+        name: p.get("name"),
+        college: p.get("college") ?? null,
         city: u.get("city") ?? null,
-        track: pMap.get(u.id)?.get("track") ?? null,
+        track: p.get("track") ?? null,
         skills,
-        missing: skills.filter((s) => !mineSkills.has(s.toLowerCase())),
+        missing,
         sameTrack,
-        score: complement * 3 + (sameTrack ? 2 : 0),
+        score: missing.length * 3 + (sameTrack ? 2 : 0),
       };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 20);
   res.json({ suggestions });
 });
+
+/** Asks someone to connect. If they already asked me, this accepts their request. */
 participantRouter.post("/connections", async (req, res) => {
   const { eventId, uid } = mine(req);
   const { toUid } = body(z.object({ toUid: id }))(req);
-  const ref = col(eventId, "connections").doc(`${uid}_${toUid}`);
-  await ref.create({
-    fromUid: uid,
-    toUid,
-    status: "pending",
-    createdAt: FieldValue.serverTimestamp(),
+  if (toUid === uid) throw badRequest("You can't connect with yourself");
+  const result = await db.runTransaction(async (tx) => {
+    const [other, sent, received] = await tx.getAll(
+      participant(eventId, toUid),
+      col(eventId, "connections").doc(`${uid}_${toUid}`),
+      col(eventId, "connections").doc(`${toUid}_${uid}`),
+    );
+    if (!other!.exists || other!.get("mergedInto")) throw notFound("Participant");
+    if (sent!.get("status") === "accepted" || received!.get("status") === "accepted") throw conflict("You're already connected");
+    if (received!.get("status") === "pending") {
+      tx.update(received!.ref, { status: "accepted", respondedAt: FieldValue.serverTimestamp() });
+      return { id: received!.id, status: "accepted" };
+    }
+    if (sent!.get("status") === "pending") throw conflict("You already asked this person to connect");
+    tx.set(sent!.ref, { fromUid: uid, toUid, status: "pending", createdAt: FieldValue.serverTimestamp() });
+    return { id: sent!.id, status: "pending" };
   });
-  res.status(201).json({ id: ref.id });
+  res.status(201).json(result);
 });
+
 participantRouter.post("/connections/:id/respond", async (req, res) => {
   const { eventId, uid } = mine(req);
-  const ref = col(eventId, "connections").doc(req.params.id);
-  const snap = await ref.get();
-  if (snap.get("toUid") !== uid) throw forbidden();
   const { accept: yes } = body(z.object({ accept: z.boolean() }))(req);
-  await ref.update({
-    status: yes ? "accepted" : "declined",
-    respondedAt: FieldValue.serverTimestamp(),
+  const status = yes ? "accepted" : "declined";
+  await db.runTransaction(async (tx) => {
+    const request = await tx.get(col(eventId, "connections").doc(req.params.id));
+    if (request.get("toUid") !== uid) throw forbidden();
+    if (request.get("status") !== "pending") throw conflict("You already answered this request");
+    tx.update(request.ref, { status, respondedAt: FieldValue.serverTimestamp() });
   });
-  res.json({ status: yes ? "accepted" : "declined" });
+  res.json({ status });
 });
+
 participantRouter.post("/teams/:teamId/invitations", async (req, res) => {
   const { eventId, uid } = mine(req);
   const { toUid } = body(z.object({ toUid: id }))(req);
-  const team = await col(eventId, "teams").doc(req.params.teamId).get();
-  if (!team.exists) throw notFound("Team");
-  if (team.get("leaderUid") !== uid) throw forbidden("Only the team leader can invite");
-  const ref = col(eventId, "teamChangeRequests").doc();
-  await ref.create({
-    type: "join",
-    uid: toUid,
-    teamId: team.id,
-    invitedBy: uid,
-    status: "pending",
-    createdAt: FieldValue.serverTimestamp(),
+  const requests = col(eventId, "teamChangeRequests");
+  const ref = requests.doc();
+  const team = await db.runTransaction(async (tx) => {
+    const [t, person] = await tx.getAll(col(eventId, "teams").doc(req.params.teamId), participant(eventId, toUid));
+    if (!t!.exists) throw notFound("Team");
+    if (t!.get("leaderUid") !== uid) throw forbidden("Only the team leader can invite");
+    if (t!.get("status") === "locked") throw conflict("Team is locked");
+    if (!person!.exists || person!.get("mergedInto") || person!.get("withdrawnAt") || person!.get("status") === "rejected") throw notFound("Participant");
+    if (person!.get("teamId")) throw conflict(`${person!.get("name")} is already in a team`);
+    const open = await tx.get(requests.where("teamId", "==", t!.id).where("uid", "==", toUid).where("status", "==", "pending"));
+    if (!open.empty) throw conflict(`${person!.get("name")} already has an open invitation or request for this team`);
+    tx.create(ref, { type: "join", uid: toUid, teamId: t!.id, invitedBy: uid, status: "pending", createdAt: FieldValue.serverTimestamp() });
+    return t!;
   });
   await enqueue({
     channel: "app",
     uid: toUid,
     template: "command_reply",
-    vars: { reply: `You were invited to join ${team.get("name")}. Open HACKOS to respond.` },
+    vars: { reply: `You were invited to join ${team.get("name")}. Open the Team page to respond.` },
     dedupeKey: `team_invite_${ref.id}`,
     eventId,
   });
@@ -320,7 +291,7 @@ participantRouter.post("/teams/:teamId/invitations", async (req, res) => {
 participantRouter.put("/replacement/open", async (req, res) => {
   const { eventId, uid } = mine(req);
   const b = body(
-    z.object({ on: z.boolean(), skills: z.array(z.string()), availability: z.string() }),
+    z.object({ on: z.boolean(), skills: SkillList, availability: z.string().trim().max(100) }),
   )(req);
   await participant(eventId, uid).update({ openToReplacement: b });
   res.json(b);
@@ -353,6 +324,7 @@ participantRouter.put("/travel", async (req, res) => {
       carpool: z.boolean().default(false),
     }),
   )(req);
+  if (new Date(b.arriveAt) <= new Date(b.departAt)) throw badRequest("You must arrive after you depart");
   await col(eventId, "travelPlans")
     .doc(uid)
     .set({
@@ -366,11 +338,7 @@ participantRouter.put("/travel", async (req, res) => {
   const mineCircle = await col(eventId, "circles").where("members", "array-contains", uid).limit(1).get();
   res.json({ circleId: mineCircle.docs[0]?.id ?? null });
 });
-participantRouter.get("/circles/mine", async (req, res) => {
-  const { eventId, uid } = mine(req);
-  const s = await col(eventId, "circles").where("members", "array-contains", uid).get();
-  res.json(s.docs.map(data));
-});
+
 participantRouter.post("/circles/:id/messages", async (req, res) => {
   const { eventId, uid } = mine(req);
   const c = col(eventId, "circles").doc(req.params.id);
@@ -391,6 +359,8 @@ participantRouter.post("/slots/:slotId/book", async (req, res) => {
     const p = results[1]!;
     if (!s.exists) throw notFound("Slot");
     if (!p.exists) throw notFound("Participant");
+    assertCanTakePart(p);
+    if ((s.get("endAt") as Timestamp).toMillis() <= Date.now()) throw conflict("This arrival slot has ended");
     const previous = p.get("slotId") as string | undefined;
     if (previous === slot.id) throw conflict("You already booked this slot");
     if (p.get("checkedInAt")) throw conflict("You're already checked in");
@@ -401,22 +371,18 @@ participantRouter.post("/slots/:slotId/book", async (req, res) => {
     tx.update(p.ref, { slotId: slot.id, ...(early ? { status: "travel_booked" } : {}) });
   });
   const room = await allotOne(eventId, uid);
+  const [booked, roomRow] = await Promise.all([slot.get(), room ? col(eventId, "rooms").doc(room.roomId).get() : null]);
   await enqueue({
     channel: "app",
     uid,
     template: "slot_booked",
-    vars: { slotId: slot.id, room: room?.roomId ?? "pending" },
+    vars: { when: formatWhen(booked.get("startAt")), room: roomRow ? `${roomRow.get("name")}, seat ${room!.seat}` : "not assigned yet" },
     dedupeKey: `slot_${slot.id}`,
     eventId,
   });
   res.json({ slotId: slot.id, room });
 });
 
-participantRouter.post("/id/reissue", async (req, res) => {
-  const { eventId, uid } = mine(req);
-  await reissueId(eventId, uid, uid, body(z.object({ reason: z.string().min(3) }))(req).reason);
-  res.json({ reissued: true });
-});
 participantRouter.get("/schedule", async (req, res) => {
   const { eventId, uid } = mine(req);
   const p = await participant(eventId, uid).get();
@@ -441,24 +407,19 @@ participantRouter.get("/problems", async (req, res) => {
   const s = await col(eventId, "problems").where("released", "==", true).get();
   res.json(s.docs.filter((d) => d.get("track") === p.get("track")).map(data));
 });
-participantRouter.get("/announcements", async (req, res) => {
-  const { eventId } = mine(req);
-  const s = await col(eventId, "announcements").orderBy("createdAt", "desc").limit(50).get();
-  res.json(s.docs.map(data));
-});
+
 participantRouter.post("/announcements/:id/seen", async (req, res) => {
   const { eventId, uid } = mine(req);
-  await col(eventId, "announcements")
-    .doc(req.params.id)
-    .collection("seen")
-    .doc(uid)
-    .set({ seenAt: FieldValue.serverTimestamp() });
+  const announcement = await col(eventId, "announcements").doc(req.params.id).get();
+  if (!announcement.exists) throw notFound("Announcement");
+  await announcement.ref.collection("seen").doc(uid).set({ seenAt: FieldValue.serverTimestamp() });
   res.status(204).end();
 });
 participantRouter.get("/mentor-slots", async (req, res) => {
   const { eventId } = mine(req);
   const s = await col(eventId, "mentorSlots")
     .where("status", "==", "open")
+    .where("startAt", ">", Timestamp.now())
     .orderBy("startAt")
     .limit(50)
     .get();
@@ -474,6 +435,7 @@ participantRouter.post("/mentor-slots/:id/book", async (req, res) => {
   await db.runTransaction(async (tx) => {
     const s = await tx.get(ref);
     if (!s.exists || s.get("status") !== "open") throw conflict("Slot unavailable");
+    if ((s.get("startAt") as Timestamp).toMillis() <= Date.now()) throw conflict("This session has already started");
     const existing = await tx.get(col(eventId, "mentorSlots").where("teamId", "==", teamId));
     if (existing.size >= 3) throw conflict("Team booking limit reached");
     tx.update(ref, {
@@ -491,7 +453,7 @@ participantRouter.delete("/mentor-slots/:id/book", async (req, res) => {
   const ref = col(eventId, "mentorSlots").doc(req.params.id);
   const s = await ref.get();
   if (s.get("bookedBy") !== uid) throw forbidden();
-  await ref.update({ teamId: FieldValue.delete(), bookedBy: FieldValue.delete(), status: "open" });
+  await ref.update({ teamId: FieldValue.delete(), bookedBy: FieldValue.delete(), topic: FieldValue.delete(), bookedAt: FieldValue.delete(), status: "open" });
   res.status(204).end();
 });
 
@@ -511,6 +473,7 @@ participantRouter.post("/progress", async (req, res) => {
 participantRouter.post("/tickets", async (req, res) => {
   const { eventId, uid } = mine(req);
   const b = body(z.object({ text: z.string().min(1).max(2000), roomId: id.optional() }))(req);
+  if (b.roomId && !(await col(eventId, "rooms").doc(b.roomId).get()).exists) throw badRequest("Unknown room");
   const r = await col(eventId, "tickets").add({
     ...b,
     createdBy: uid,
@@ -518,10 +481,6 @@ participantRouter.post("/tickets", async (req, res) => {
     createdAt: FieldValue.serverTimestamp(),
   });
   res.status(201).json({ id: r.id });
-});
-participantRouter.get("/food-pass", async (req, res) => {
-  const { eventId, uid } = mine(req);
-  res.json({ token: issueFoodPass(eventId, uid), expiresInSeconds: 900 });
 });
 
 participantRouter.post("/submissions", async (req, res) => {
@@ -540,26 +499,33 @@ participantRouter.post("/submissions", async (req, res) => {
   const teamId = p.get("teamId");
   if (!teamId) throw conflict("Join a team first");
   const root = col(eventId, "submissions").doc(teamId);
-  const versions = await root.collection("versions").count().get();
-  const version = versions.data().count + 1;
   const receiptId = randomBytes(10).toString("hex");
-  const submittedAt = FieldValue.serverTimestamp();
-  await root.set({ ...b, submittedAt, version, receiptId, submittedBy: uid }, { merge: true });
-  await root
-    .collection("versions")
-    .doc(String(version))
-    .set({ ...b, submittedAt, version, receiptId, submittedBy: uid });
-  await participant(eventId, uid).update({ status: "submitted" });
-  await enqueue({
-    channel: "app",
-    uid,
-    template: "submission_receipt",
-    vars: { receiptId, version: String(version) },
-    dedupeKey: `submission_${receiptId}`,
-    eventId,
+  // One transaction, so two teammates submitting together get versions 1 and 2.
+  const { version, members } = await db.runTransaction(async (tx) => {
+    const [current, team] = await tx.getAll(root, col(eventId, "teams").doc(teamId));
+    const uids = (team!.get("memberUids") as string[] | undefined) ?? [uid];
+    const rows = await tx.getAll(...uids.map((m) => participant(eventId, m)));
+    const next = Number(current!.get("version") ?? 0) + 1;
+    const doc = { ...b, submittedAt: FieldValue.serverTimestamp(), version: next, receiptId, submittedBy: uid };
+    tx.set(root, doc);
+    tx.set(root.collection("versions").doc(String(next)), doc);
+    for (const m of rows) if (m.exists && !["results", "reward_received"].includes(m.get("status"))) tx.update(m.ref, { status: "submitted" });
+    return { version: next, members: uids };
   });
+  stats.recomputeSoon(eventId);
+  await enqueueMany(
+    members.map((m) => ({
+      channel: "app" as const,
+      uid: m,
+      template: "submission_receipt",
+      vars: { receiptId, version: String(version) },
+      dedupeKey: `submission_${receiptId}`,
+      eventId,
+    })),
+  );
   res.status(201).json({ receiptId, version });
 });
+
 participantRouter.get("/results", async (req, res) => {
   const { eventId, uid } = mine(req);
   const event = await eventRef(eventId).get();
@@ -571,7 +537,7 @@ participantRouter.get("/results", async (req, res) => {
       .where("teamId", "==", p.get("teamId") ?? "_")
       .get(),
     col(eventId, "rubric").get(),
-    col(eventId, "teams").select("track").get(),
+    col(eventId, "teams").get(),
   ]);
   // Only locked (final) scores are shown; the rubric is the one they were given against.
   const myScores = scores.docs.filter((d) => d.get("locked")).map(data);
@@ -611,7 +577,7 @@ participantRouter.post("/rewards/:id/confirm", async (req, res) => {
   const ref = col(eventId, "rewards").doc(req.params.id);
   const reward = await ref.get();
   const p = await participant(eventId, uid).get();
-  if (!reward.exists || reward.get("winnerTeamId") !== p.get("teamId")) throw forbidden();
+  if (!reward.get("winnerTeamId") || reward.get("winnerTeamId") !== p.get("teamId")) throw forbidden();
   if (reward.get("status") !== "delivered") throw conflict("Only a delivered reward can be confirmed");
   await ref.update({
     confirmedAt: FieldValue.serverTimestamp(),
@@ -630,6 +596,7 @@ participantRouter.post("/complaints", async (req, res) => {
       evidenceUrls: z.array(uploadUrl).max(10).default([]),
     }),
   )(req);
+  if (b.rewardId && !(await col(eventId, "rewards").doc(b.rewardId).get()).exists) throw badRequest("Unknown reward");
   const r = await col(eventId, "complaints").add({
     ...b,
     uid,

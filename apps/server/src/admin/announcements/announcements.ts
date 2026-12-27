@@ -1,5 +1,5 @@
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import type { AnnouncementBody } from "@hackos/shared";
+import type { AnnouncementBody } from "@aura/shared";
+import { FieldValue, Timestamp } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { resolveAudience } from "../../core/audience.js";
 import { col } from "../../core/events.js";
@@ -46,7 +46,7 @@ export async function updateSeenCounts(eventId: string, now = Date.now()) {
     .get();
   let updated = 0;
   for (const a of recent.docs) {
-    const seen = (await a.ref.collection("seen").count().get()).data().count;
+    const seen = await a.ref.collection("seen").count();
     if (seen !== a.get("seenCount")) {
       await a.ref.update({ seenCount: seen });
       updated++;

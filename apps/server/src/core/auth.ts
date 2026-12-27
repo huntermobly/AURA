@@ -1,41 +1,39 @@
 import type { Request, RequestHandler } from "express";
-import { Claims, type Role } from "@hackos/shared";
-import { auth } from "./firebase.js";
+import type { Me, Role } from "@aura/shared";
+import { accountForToken } from "./accounts.js";
+import { decrypt } from "./crypto.js";
 import { forbidden, HttpError } from "./http.js";
-
-export interface AuthContext {
-  uid: string;
-  email?: string;
-  role: Role;
-  /** The event this account belongs to; "*" for the super admin. */
-  eventId: string;
-}
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      user?: AuthContext;
+      user?: Me;
     }
   }
 }
 
-/** Verifies the Firebase ID token in `Authorization: Bearer <token>` and reads the role claims. */
-export const requireAuth: RequestHandler = async (req, _res, next) => {
+/** The sign-in token from `Authorization: Bearer <token>`, or "". */
+export function bearer(req: Request): string {
   const header = req.headers.authorization ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) throw new HttpError(401, "UNAUTHENTICATED", "Missing ID token");
+  return header.startsWith("Bearer ") ? header.slice(7) : "";
+}
 
-  let decoded;
-  try {
-    decoded = await auth.verifyIdToken(token, true);
-  } catch {
-    throw new HttpError(401, "UNAUTHENTICATED", "Invalid or expired ID token");
-  }
-  const claims = Claims.safeParse(decoded);
-  if (!claims.success) throw forbidden("Account has no role yet");
-
-  req.user = { uid: decoded.uid, email: decoded.email, ...claims.data };
+/** Finds the account behind the sign-in token. Its role and event come from the database. */
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  const token = bearer(req);
+  if (!token) throw new HttpError(401, "UNAUTHENTICATED", "Not signed in");
+  const account = await accountForToken(token);
+  if (!account) throw new HttpError(401, "UNAUTHENTICATED", "Your sign-in has ended. Sign in again.");
+  if (!account.get("role") || !account.get("eventId")) throw forbidden("This account has no role yet. Ask an organizer.");
+  const emailEnc = account.get("emailEnc") as string | undefined;
+  req.user = {
+    uid: account.id,
+    name: account.get("name") ?? null,
+    email: emailEnc ? decrypt(emailEnc) : null,
+    role: account.get("role"),
+    eventId: account.get("eventId"),
+  };
   next();
 };
 

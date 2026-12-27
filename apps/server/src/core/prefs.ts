@@ -27,7 +27,7 @@ const BY_TEMPLATE: Record<string, PrefCategory> = {
 
 /**
  * Which preference a message falls under, or null when it must always be sent:
- * enrollment links, receipts, invitations and other one-off notes, staff reminders, and anything sent at emergency priority (0).
+ * receipts, invitations and other one-off notes, staff reminders, and anything sent at emergency priority (0).
  */
 export function prefCategory(template: string, priority: number): PrefCategory | null {
   if (priority === 0) return null;

@@ -1,5 +1,5 @@
 {
-  "name": "@hackos/ui",
+  "name": "@aura/ui",
   "private": true,
   "type": "module",
   "exports": {

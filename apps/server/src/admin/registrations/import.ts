@@ -1,12 +1,12 @@
 import { parse } from "csv-parse/sync";
-import { FieldValue } from "firebase-admin/firestore";
-import { COL, DOC, RegistrationRow } from "@hackos/shared";
-import { encrypt, hashEmail, hashPhone, normalizeEmail, normalizePhone, randomToken } from "../../core/crypto.js";
+import { COL, DOC, RegistrationRow, uniqueSkills } from "@aura/shared";
+import { FieldValue, db } from "../../core/db.js";
+import { emailFields } from "../../core/accounts.js";
+import { hashEmail, randomToken } from "../../core/crypto.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 
-// CSV import of registrations (plan D8). uniqueKeys/{type_hash} is created in the
-// same transaction as the user, so the same phone or email can't register twice.
+// CSV import of registrations (plan D8). uniqueKeys/email_{hash} is created in
+// the same transaction as the user, so the same email can't register twice.
 
 export interface ImportResult {
   created: number;
@@ -15,10 +15,7 @@ export interface ImportResult {
 }
 
 export const splitSkills = (s?: string) =>
-  (s ?? "")
-    .split(/[;|]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+  uniqueSkills((s ?? "").split(/[;|]/));
 
 export async function importRegistrations(eventId: string, csv: string): Promise<ImportResult> {
   const event = await getEvent(eventId);
@@ -44,24 +41,17 @@ export async function importRegistrations(eventId: string, csv: string): Promise
     }
 
     const uid = db.collection(COL.users).doc().id;
-    const phoneHash = hashPhone(r.phone);
-    const emailHash = hashEmail(r.email);
+
     try {
       await db.runTransaction(async (tx) => {
-        const phoneKey = db.doc(DOC.uniqueKey("phone", phoneHash));
-        const emailKey = db.doc(DOC.uniqueKey("email", emailHash));
-        const [p, e] = await tx.getAll(phoneKey, emailKey);
-        if (p?.exists) throw new Error("This phone number is already registered");
-        if (e?.exists) throw new Error("This email is already registered");
+        const emailKey = db.doc(DOC.uniqueKey(hashEmail(r.email)));
+        if ((await tx.get(emailKey)).exists) throw new Error("This email is already registered");
         const now = FieldValue.serverTimestamp();
-        tx.create(phoneKey, { uid, createdAt: now });
+
         tx.create(emailKey, { uid, createdAt: now });
         tx.create(db.collection(COL.users).doc(uid), {
           name: r.name,
-          emailHash,
-          emailEnc: encrypt(normalizeEmail(r.email)),
-          phoneHash,
-          phoneEnc: encrypt(normalizePhone(r.phone)),
+          ...emailFields(r.email),
           college: r.college,
           year: r.year,
           city: r.city,
@@ -76,7 +66,6 @@ export async function importRegistrations(eventId: string, csv: string): Promise
           registeredAt: now,
           status: "registered",
           track: r.track,
-          rosterVersion: event.rosterVersion,
         });
       });
     } catch (err) {

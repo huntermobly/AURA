@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
   AdminUploadFolder,
   ComplaintRespondBody,
@@ -9,13 +8,13 @@ import {
   RewardBody,
   RewardProofBody,
   RewardStatusBody,
-} from "@hackos/shared";
-import { isLocalUploadUrl } from "@hackos/shared/local";
+} from "@aura/shared";
+import { isLocalUploadUrl } from "@aura/shared/local";
 import { z } from "zod";
+import { FieldValue, Timestamp, db, type Query } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { badRequest, conflict, isoToTs, notFound } from "../../core/http.js";
 import { enqueue, enqueueMany } from "../../core/outbox.js";
 import { saveUpload } from "../../core/uploads.js";
@@ -114,7 +113,7 @@ rewardsRouter.post("/uploads/:folder", requireRole("organizer"), async (req, res
 rewardsRouter.post("/rewards/:id/proof", requireRole("organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
   const { proofUrl } = parseBody(req, RewardProofBody);
-  if (!isLocalUploadUrl(proofUrl)) throw badRequest("Proof must be uploaded through HACKOS");
+  if (!isLocalUploadUrl(proofUrl)) throw badRequest("Upload the proof through the app");
   const ref = col(eventId, "rewards").doc(param(req, "id"));
   if (!(await ref.get()).exists) throw notFound("Reward");
   await ref.update({ proofUrl });
@@ -126,7 +125,7 @@ rewardsRouter.post("/rewards/:id/proof", requireRole("organizer"), async (req, r
 
 rewardsRouter.get("/complaints", requireRole("organizer"), async (req, res) => {
   const { status } = parseQuery(req, z.object({ status: ComplaintStatus.optional() }));
-  let q: FirebaseFirestore.Query = col(eventIdOf(req), "complaints");
+  let q: Query = col(eventIdOf(req), "complaints");
   if (status) q = q.where("status", "==", status);
   const snap = await q.get();
   res.json({ items: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });

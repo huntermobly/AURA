@@ -9,6 +9,7 @@ import {
   OutboxStatus,
   ParticipantStatus,
   RewardStatus,
+  type Role,
   StaffRole,
   TaskStatus,
 } from "./enums.js";
@@ -16,8 +17,8 @@ import { isLocalUploadUrl } from "./local.js";
 import { EligibilityRules, RubricCriterion } from "./schemas.js";
 
 // Request bodies and queries for /api/admin/* (plan 4.6). Dates are ISO strings
-// over the wire; the server stores them as Firestore Timestamps and sends them
-// back as ISO strings.
+// over the wire; the server stores them as timestamps and sends them back as
+// ISO strings.
 
 const iso = z.iso.datetime({ offset: true });
 const reason = z.string().trim().min(3, "Give a reason (at least 3 characters)");
@@ -28,6 +29,23 @@ export const PageQuery = z.object({
   after: z.string().optional(),
 });
 
+// ---------- sign-in ----------
+/** Which app someone is signing in to. Staff use the admin app, students the student app. */
+export const SignInApp = z.enum(["admin", "participant"]);
+export type SignInApp = z.infer<typeof SignInApp>;
+export const PasswordLoginBody = z.object({ app: SignInApp, email: z.email(), password: z.string().min(1).max(200) });
+/** `eventId`: the event a new student registers for. */
+export const LinkRequestBody = z.object({ app: SignInApp, email: z.email(), eventId: z.string().optional() });
+export const LinkOpenBody = z.object({ token: z.string().min(20).max(100) });
+/** GET /api/auth/me */
+export interface Me {
+  uid: string;
+  name: string | null;
+  email: string | null;
+  role: Role;
+  /** "*" for the super admin. */
+  eventId: string;
+}
 // ---------- D5 staff ----------
 
 export const CreateStaffBody = z.object({
@@ -91,6 +109,8 @@ export const EventPatchBody = z.object({
 // ---------- D8 registrations + duplicates ----------
 
 export const ParticipantListQuery = PageQuery.extend({
+  /** Part of the person's name. */
+  name: z.string().trim().max(100).optional(),
   status: ParticipantStatus.optional(),
   college: z.string().optional(),
   track: z.string().optional(),
@@ -101,7 +121,7 @@ export const ParticipantListQuery = PageQuery.extend({
 export const RegistrationRow = z.object({
   name: z.string().trim().min(1),
   email: z.email(),
-  phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, "Invalid phone"),
+
   college: z.string().trim().optional(),
   year: z.coerce.number().int().min(1).max(6).optional(),
   city: z.string().trim().optional(),
@@ -149,24 +169,12 @@ export const RoomBody = z.object({
 });
 export const MoveParticipantBody = z.object({ roomId: z.string().min(1), reason });
 
-// ---------- D13 digital ID ----------
-
-export const SendEnrollmentBody = z.object({
-  /** Omit to send to every eligible participant who isn't enrolled yet. */
-  uids: z.array(z.string()).optional(),
-});
-export const RevokeBody = z.object({ reason });
-export const RosterQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
-
 // ---------- D14 check-ins ----------
-
 export const CheckinListQuery = PageQuery.extend({
-  filter: z.enum(["all", "valid", "flagged", "rejected", "manual", "broken"]).default("all"),
+  filter: z.enum(["all", "active", "undone"]).default("all"),
 });
-export const ResolveCheckinBody = z.object({
-  action: z.enum(["dismissed", "made_official"]),
-  reason,
-});
+export const CheckinBody = z.object({ participantId: z.string().min(1), note: z.string().trim().max(300).optional() });
+export const UndoCheckinBody = z.object({ reason });
 
 // ---------- shared ----------
 
@@ -257,8 +265,8 @@ export const MealsBody = z.object({
   meals: z.array(z.object({ id: z.string().regex(/^[a-z0-9_-]+$/), name: z.string().min(1), startAt: iso, endAt: iso })),
   counters: z.array(z.string().min(1)).default([]),
 });
-export const FoodScanBody = z.object({
-  token: z.string().min(10),
+export const FoodClaimBody = z.object({
+  participantId: z.string().min(1),
   mealId: z.string().min(1),
   counter: z.string().min(1),
 });
@@ -347,7 +355,7 @@ export const EventContent = z.object({
   tagline: z.string().trim().max(300).default(""),
   /** Full rules, an uploaded PDF. */
   rulesUrl: uploadedFile,
-  helpPhone: z.string().trim().max(30).default(""),
+
   rules: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
   prizes: z
     .array(z.object({ place: z.string().trim().min(1).max(40), prize: z.string().trim().min(1).max(120), tone: z.enum(["amber", "slate", "rose", "indigo"]).default("indigo") }))

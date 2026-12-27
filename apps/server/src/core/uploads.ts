@@ -4,7 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import express, { type Request, type RequestHandler } from "express";
-import { UPLOAD_RULES, uploadProblem, type UploadFolder } from "@hackos/shared/local";
+import { UPLOAD_RULES, uploadProblem, type UploadFolder } from "@aura/shared/local";
 import { config } from "./config.js";
 import { badRequest, HttpError } from "./http.js";
 
@@ -84,7 +84,7 @@ export const clearUploads = () => rm(UPLOADS_DIR, { recursive: true, force: true
 
 /**
  * Serves the files. The names can't be guessed, and the two apps may show them
- * inside a page (PDF viewer, video player, scanner photos).
+ * inside a page (PDF viewer, video player, photos).
  */
 export const serveUploads: RequestHandler[] = [
   (_req, res, next) => {

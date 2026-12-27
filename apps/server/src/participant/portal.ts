@@ -1,43 +1,48 @@
 import type { Router } from "express";
-import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { z } from "zod";
-import { EventContent } from "@hackos/shared";
-import { isLocalUploadUrl } from "@hackos/shared/local";
+import { EventContent, SkillList } from "@aura/shared";
+import { isLocalUploadUrl } from "@aura/shared/local";
+import { FieldValue, Timestamp, db, type DocumentSnapshot } from "../core/db.js";
 import { removeMemberTx } from "../admin/teams/membership.js";
 import { param } from "../core/auth.js";
-import { encrypt, hashEmail, normalizeEmail } from "../core/crypto.js";
+import { changeEmailTx } from "../core/accounts.js";
 import { col, getEvent } from "../core/events.js";
-import { db } from "../core/firebase.js";
-import { conflict, forbidden, notFound } from "../core/http.js";
+import { badRequest, conflict, forbidden, notFound } from "../core/http.js";
 import { messagesFor } from "../core/outbox.js";
 import { parseBody } from "../core/validate.js";
 import { matchTravelCircles } from "./circles.js";
 import { joinTeam } from "./team.js";
 
-// Participant routes the student app (AURA design) needs beyond the core ones in
-// routes.ts: reads for every screen, profile edits, team leader actions,
-// circles, complaints follow-up. Mounted on the participant router (the user
-// is a signed-in participant; their event comes from their claims).
+// More routes for the student app: reads for every screen, profile edits, team
+// leader actions, circles, complaints follow-up. Mounted on the participant
+// router (the user is a signed-in participant with an event).
 
+/** Refuses a track the event doesn't have. */
+export async function assertTrack(eventId: string, track: string) {
+  const event = await getEvent(eventId);
+  if (!event.tracks.includes(track)) throw badRequest(`Unknown track "${track}"`);
+}
 const mine = (req: Express.Request) => ({ eventId: req.user!.eventId, uid: req.user!.uid });
 const data = (d: DocumentSnapshot) => ({ id: d.id, ...d.data() });
 const participant = (eventId: string, uid: string) => col(eventId, "participants").doc(uid);
 
-/** Names (and a few public fields) for a set of uids, from users/{uid}. */
+/** What other participants may see of someone's account. */
+const PUBLIC_FIELDS = ["name", "college", "city", "skills", "githubUsername", "photoUrl"];
+/** Names and public fields for a set of uids. */
 async function people(uids: string[]) {
   const unique = [...new Set(uids.filter(Boolean))];
   if (!unique.length) return new Map<string, Record<string, unknown>>();
-  const snaps = await db.getAll(...unique.map((u) => db.collection("users").doc(u)), {
-    fieldMask: ["name", "college", "skills", "photoUrl", "githubUsername", "city", "year"],
-  });
-  return new Map(snaps.map((s) => [s.id, { uid: s.id, ...(s.data() ?? {}) }]));
+  const snaps = await db.getAll(...unique.map((u) => db.collection("users").doc(u)));
+  return new Map(snaps.map((s) => [s.id, { uid: s.id, ...Object.fromEntries(PUBLIC_FIELDS.map((k) => [k, s.get(k)])) } as Record<string, unknown>]));
 }
 
 export function registerPortalRoutes(r: Router) {
   // ---------- event and profile ----------
 
   r.get("/event", async (req, res) => {
-    const e = await getEvent(mine(req).eventId);
+    const { eventId, uid } = mine(req);
+    const [e, p] = await Promise.all([getEvent(eventId), participant(eventId, uid).get()]);
+    const problems = p.get("track") ? (await col(eventId, "problems").where("track", "==", p.get("track")).orderBy("releaseAt").get()).docs : [];
     res.json({
       id: e.id,
       name: e.name,
@@ -50,6 +55,8 @@ export function registerPortalRoutes(r: Router) {
       tracks: e.tracks,
       rounds: e.rounds ?? [],
       deadlines: e.deadlines,
+      /** When my track's next problem statement comes out (or its last one did); null when there are none. */
+      problemsReleaseAt: (problems.find((d) => !d.get("released")) ?? problems.at(-1))?.get("releaseAt") ?? null,
       teamsLocked: Boolean(e.teamsLockedAt),
       submissionsLocked: Boolean(e.submissionsLocked) || Date.now() > e.deadlines.submission.toMillis(),
       leaderboardVisible: Boolean(e.leaderboardVisible),
@@ -71,7 +78,7 @@ export function registerPortalRoutes(r: Router) {
         college: z.string().trim().min(1).optional(),
         year: z.number().int().min(1).max(8).optional(),
         city: z.string().trim().optional(),
-        skills: z.array(z.string().trim().min(1)).max(30).optional(),
+        skills: SkillList.optional(),
         githubUsername: z.string().trim().optional(),
         photoUrl: z.url().refine(isLocalUploadUrl, "Upload the photo through the app").optional(),
         track: z.string().trim().optional(),
@@ -79,24 +86,17 @@ export function registerPortalRoutes(r: Router) {
       }),
     );
     const { email, track, ...rest } = b;
+    if (track) await assertTrack(eventId, track);
     await db.runTransaction(async (tx) => {
       const p = await tx.get(participant(eventId, uid));
-      const user: Record<string, unknown> = { ...rest };
-      if (email) {
-        const h = hashEmail(email);
-        const key = db.collection("uniqueKeys").doc(`email_${h}`);
-        const k = await tx.get(key);
-        if (k.exists && k.get("uid") !== uid) throw conflict("That email belongs to another account");
-        tx.set(key, { uid, createdAt: FieldValue.serverTimestamp() }, { merge: true });
-        user.emailHash = h;
-        user.emailEnc = encrypt(normalizeEmail(email));
-      }
-      tx.set(db.collection("users").doc(uid), user, { merge: true });
+      const saveEmail = email ? await changeEmailTx(tx, uid, email) : null;
+      tx.set(db.collection("users").doc(uid), rest, { merge: true });
+      saveEmail?.();
       if (p.exists) {
         const mirror: Record<string, unknown> = {};
         if (b.name) mirror.name = b.name;
         if (b.college) mirror.college = b.college;
-        if (track) {
+        if (track && track !== p.get("track")) {
           if (p.get("teamId")) throw conflict("Your track follows your team");
           mirror.track = track;
         }
@@ -131,25 +131,24 @@ export function registerPortalRoutes(r: Router) {
       col(eventId, "teamChangeRequests").where("uid", "==", uid).where("status", "==", "pending").get(),
       teamId ? col(eventId, "teamChangeRequests").where("teamId", "==", teamId).where("status", "==", "pending").get() : null,
     ]);
+    const inviting = await db.getAll(...invites.docs.map((d) => col(eventId, "teams").doc(d.get("teamId"))));
+    const invitations = invites.docs.map((d, i) => ({ id: d.id, ...d.data(), teamName: inviting[i]?.get("name") ?? null }));
     if (!teamId) {
-      res.json({ team: null, requests: [], invitations: invites.docs.map(data), openToReplacement: p.get("openToReplacement") ?? null });
+      res.json({ team: null, requests: [], invitations, openToReplacement: p.get("openToReplacement") ?? null });
       return;
     }
     const team = await col(eventId, "teams").doc(teamId).get();
     const members = (team.get("memberUids") as string[]) ?? [];
-    const [names, regs] = await Promise.all([
-      people(members),
-      members.length ? db.getAll(...members.map((m) => participant(eventId, m))) : Promise.resolve([]),
-    ]);
-    const enrollment = new Map(regs.map((s) => [s.id, (s.get("enrollment") as { status?: string } | undefined)?.status ?? null]));
+    const [names, regs] = await Promise.all([people(members), db.getAll(...members.map((m) => participant(eventId, m)))]);
+    const arrived = new Set(regs.filter((s) => s.get("checkedInAt")).map((s) => s.id));
     res.json({
       team: {
         id: team.id,
         ...team.data(),
-        members: members.map((m) => ({ ...(names.get(m) ?? { uid: m }), isLeader: m === team.get("leaderUid"), isMe: m === uid, enrollment: enrollment.get(m) ?? null })),
+        members: members.map((m) => ({ ...(names.get(m) ?? { uid: m }), isLeader: m === team.get("leaderUid"), isMe: m === uid, checkedIn: arrived.has(m) })),
       },
       requests: requests?.docs.map(data) ?? [],
-      invitations: invites.docs.map(data),
+      invitations,
       openToReplacement: p.get("openToReplacement") ?? null,
     });
   });
@@ -244,9 +243,12 @@ export function registerPortalRoutes(r: Router) {
     res.json(s.docs.map((d) => ({ ...data(d), memberDetails: (d.get("members") as string[]).map((m) => names.get(m) ?? { uid: m }) })));
   });
 
-  /** Re-runs matching now (the cron also does every 30 minutes). */
+  /** Re-runs matching now (a job also does every 30 minutes), including me again if I had left. */
   r.post("/circles/rematch", async (req, res) => {
-    res.json({ groups: await matchTravelCircles(mine(req).eventId) });
+    const { eventId, uid } = mine(req);
+    const plan = await col(eventId, "travelPlans").doc(uid).get();
+    if (plan.get("leftCircle")) await plan.ref.update({ leftCircle: false });
+    res.json({ groups: await matchTravelCircles(eventId) });
   });
 
   r.get("/circles/:id/messages", async (req, res) => {
@@ -261,7 +263,13 @@ export function registerPortalRoutes(r: Router) {
 
   r.post("/circles/:id/leave", async (req, res) => {
     const { eventId, uid } = mine(req);
-    await col(eventId, "circles").doc(param(req, "id")).update({ members: FieldValue.arrayRemove(uid) });
+    const circle = await col(eventId, "circles").doc(param(req, "id")).get();
+    if (!((circle.get("members") as string[] | undefined) ?? []).includes(uid)) throw notFound("Circle");
+    const batch = db.batch();
+    batch.update(circle.ref, { members: FieldValue.arrayRemove(uid) });
+    // Remembered, so the next matching run doesn't put them straight back.
+    if ((await col(eventId, "travelPlans").doc(uid).get()).exists) batch.update(col(eventId, "travelPlans").doc(uid), { leftCircle: true });
+    await batch.commit();
     res.status(204).end();
   });
 
@@ -280,8 +288,8 @@ export function registerPortalRoutes(r: Router) {
 
   r.get("/tickets", async (req, res) => {
     const { eventId, uid } = mine(req);
-    const s = await col(eventId, "tickets").where("createdBy", "==", uid).get();
-    res.json(s.docs.map(data).sort((a, b) => String((b as { createdAt?: Timestamp }).createdAt?.toMillis?.() ?? 0).localeCompare(String((a as { createdAt?: Timestamp }).createdAt?.toMillis?.() ?? 0))));
+    const s = await col(eventId, "tickets").where("createdBy", "==", uid).orderBy("createdAt", "desc").get();
+    res.json(s.docs.map(data));
   });
 
   r.get("/progress", async (req, res) => {
@@ -325,7 +333,7 @@ export function registerPortalRoutes(r: Router) {
     });
   });
 
-  /** The event's meals with my claim for each (Event Day → Food pass). */
+  /** The event's meals, and which ones I've collected. */
   r.get("/meals", async (req, res) => {
     const { eventId, uid } = mine(req);
     const event = await getEvent(eventId);
@@ -412,7 +420,7 @@ export function registerPortalRoutes(r: Router) {
     );
   });
 
-  /** Messages for this person: enrollment links, invitations, receipts, reminders. Announcements are in /feed. */
+  /** Messages for this person: invitations, receipts, reminders. Announcements are in /feed. */
   r.get("/messages", async (req, res) => {
     const { eventId, uid } = mine(req);
     res.json(await messagesFor(eventId, uid, { announcements: false }));

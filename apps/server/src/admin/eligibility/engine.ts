@@ -1,8 +1,7 @@
-import type { DocumentData, DocumentSnapshot } from "firebase-admin/firestore";
-import { COL, type EligibilityResult } from "@hackos/shared";
+import { COL, type EligibilityResult } from "@aura/shared";
+import { db, type DocumentData, type DocumentSnapshot } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict, notFound } from "../../core/http.js";
 import { enqueue, enqueueMany, type EnqueueInput } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
@@ -95,7 +94,7 @@ export async function runEligibility(eventId: string, onlyUid?: string) {
   if (onlyUid && !participants[0]?.exists) throw notFound("Participant");
 
   const todo = participants.filter(
-    (p) => !p.get("mergedInto") && !p.get("eligibility.override") && CHECKED_STATUSES.has(p.get("status")),
+    (p) => !p.get("mergedInto") && !p.get("withdrawnAt") && !p.get("eligibility.override") && CHECKED_STATUSES.has(p.get("status")),
   );
   const users = todo.length ? await db.getAll(...todo.map((p) => db.collection(COL.users).doc(p.id))) : [];
   const teamIds = [...new Set(todo.map((p) => p.get("teamId")).filter(Boolean))] as string[];
@@ -105,7 +104,7 @@ export async function runEligibility(eventId: string, onlyUid?: string) {
   }
 
   const summary = { eligible: 0, flagged: 0, rejected: 0, changed: 0, skipped: participants.length - todo.length };
-  const writer = db.bulkWriter();
+  const writer = db.batch();
   const messages: EnqueueInput[] = [];
   todo.forEach((p, i) => {
     const team = teams.get(p.get("teamId"));
@@ -119,7 +118,7 @@ export async function runEligibility(eventId: string, onlyUid?: string) {
     writer.update(p.ref, { eligibility: v, status: nextStatus(p.get("status"), v) });
     messages.push(message(eventId, p.id, v));
   });
-  await writer.close();
+  await writer.commit();
   await enqueueMany(messages);
   stats.recomputeSoon(eventId);
   return summary;

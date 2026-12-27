@@ -1,12 +1,11 @@
 import { Router } from "express";
-import { DOC } from "@hackos/shared";
+import { DOC } from "@aura/shared";
+import { db } from "../../core/db.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
-import { db } from "../../core/firebase.js";
 import { notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 
-// Live stats (plan D15). The dashboard can also listen to events/{id}/stats/live
-// directly; this is for one-off reads and forcing a recompute.
+// Live stats (plan D15). The dashboard asks for them every few seconds.
 
 export const statsRouter = Router({ mergeParams: true });
 

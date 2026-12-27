@@ -1,35 +1,31 @@
-import { FieldValue, type Query } from "firebase-admin/firestore";
-import { COL, DOC, eventPath } from "@hackos/shared";
-import { db } from "./firebase.js";
+import { COL, DOC, eventPath } from "@aura/shared";
+import { FieldValue, NOT_FOUND, db, type Query } from "./db.js";
 
-// Live dashboard stats (plan D15). The dashboard reads only events/{id}/stats/live.
-// Frequent events (check-ins, queued messages) add to an in-memory accumulator
-// that flushes every 10 seconds as FieldValue.increment updates. Bulk changes
-// (imports, eligibility runs, allotment) schedule a full recompute instead,
-// which uses count() aggregations (1 read per 1,000 index entries).
+// Live dashboard stats (plan D15), kept in one row: events/{id}/stats/live.
+// Frequent events (check-ins, queued messages) add up in memory and are saved
+// every few seconds. Bulk changes (imports, eligibility runs, allotment) schedule
+// a full recount instead.
 
-const FLUSH_MS = 10_000;
+const FLUSH_MS = 3_000;
 const RECOMPUTE_DEBOUNCE_MS = 2_000;
 
 const pending = new Map<string, Map<string, number>>();
 const recomputeTimers = new Map<string, NodeJS.Timeout>();
 let flushTimer: NodeJS.Timeout | undefined;
 
-async function count(q: Query) {
-  return (await q.count().get()).data().count;
-}
+const count = (q: Query) => q.count();
 
 /** Recomputes every counter from scratch. Also run nightly to correct drift. */
 async function recompute(eventId: string): Promise<void> {
   const participants = db.collection(eventPath(eventId, "participants"));
-  const [total, merged, eligible, flagged, teams, enrolled, checkedIn, submissions, slots, rooms] =
+  const [total, merged, eligible, flagged, teams, checkedIn, submissions, slots, rooms] =
     await Promise.all([
       count(participants),
       count(participants.where("mergedInto", "!=", null)),
       count(participants.where("eligibility.result", "==", "eligible")),
       count(participants.where("eligibility.result", "==", "flagged")),
       count(db.collection(eventPath(eventId, "teams"))),
-      count(participants.where("enrollment.status", "==", "enrolled")),
+
       count(participants.where("checkedInAt", "!=", null)),
       count(db.collection(eventPath(eventId, "submissions"))),
       db.collection(eventPath(eventId, "slots")).get(),
@@ -69,7 +65,7 @@ async function recompute(eventId: string): Promise<void> {
     eligible,
     flagged,
     teams,
-    enrolled,
+
     checkedIn,
     arrivedBySlot,
     roomOccupancy,
@@ -89,7 +85,7 @@ async function flushEvent(eventId: string): Promise<void> {
   try {
     await db.doc(DOC.liveStats(eventId)).update(update);
   } catch (err) {
-    if ((err as { code?: number }).code === 5) return recompute(eventId); // NOT_FOUND
+    if ((err as { code?: number }).code === NOT_FOUND) return recompute(eventId);
     throw err;
   }
 }
@@ -131,14 +127,14 @@ export const stats = {
     flushTimer = undefined;
   },
 
-  /** Empty stats document for a new event. */
+  /** Empty stats for a new event. */
   initial() {
     return {
       registrations: 0,
       eligible: 0,
       flagged: 0,
       teams: 0,
-      enrolled: 0,
+
       checkedIn: 0,
       arrivedBySlot: {},
       roomOccupancy: {},

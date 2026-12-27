@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { AnnouncementBody } from "@hackos/shared";
+import { AnnouncementBody } from "@aura/shared";
 import { resolveAudience } from "../../core/audience.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
 import { col } from "../../core/events.js";

@@ -3,15 +3,13 @@ import {
   AudienceType,
   CertificateType,
   Channel,
-  CheckinMethod,
-  CheckinRejectReason,
-  CheckinResult,
+
   ComplaintStatus,
   ConnectionStatus,
   DuplicateMatchType,
   DuplicateStatus,
   EligibilityResult,
-  EnrollmentStatus,
+
   EventMode,
   MentorSlotStatus,
   OutboxStatus,
@@ -28,21 +26,18 @@ import {
   WaitlistStatus,
 } from "./enums.js";
 
-// Firestore document shapes (plan 4.2). Document IDs are not part of the shape.
+// The shape of each database row (plan 4.2). IDs are not part of the shape.
 
-/**
- * Matches a Timestamp from both the web SDK and firebase-admin, which are
- * different classes with the same shape.
- */
+/** The part of the server's Timestamp class these shapes rely on. */
 export interface TimestampLike {
   seconds: number;
   nanoseconds: number;
   toDate(): Date;
   toMillis(): number;
 }
-export const FirestoreTimestamp = z.custom<TimestampLike>(
+export const TimestampValue = z.custom<TimestampLike>(
   (v) => typeof v === "object" && v !== null && typeof (v as TimestampLike).toMillis === "function",
-  { message: "Expected a Firestore Timestamp" },
+  { message: "Expected a timestamp" },
 );
 
 const id = z.string().min(1);
@@ -54,8 +49,8 @@ export const User = z.object({
   name: z.string(),
   emailHash: z.string().optional(),
   emailEnc: z.string().optional(),
-  phoneHash: z.string().optional(),
-  phoneEnc: z.string().optional(),
+  /** Only accounts that sign in with a password. */
+  passwordHash: z.string().optional(),
   college: z.string().optional(),
   year: z.number().int().optional(),
   city: z.string().optional(),
@@ -73,8 +68,8 @@ export const User = z.object({
 });
 export type User = z.infer<typeof User>;
 
-/** Doc ID is `${type}_${hash}`, so a second account with the same phone/email fails to create. */
-export const UniqueKey = z.object({ uid: id, createdAt: FirestoreTimestamp });
+/** The ID is `email_${hash}`, so a second account with the same email can't be created. */
+export const UniqueKey = z.object({ uid: id, createdAt: TimestampValue });
 export type UniqueKey = z.infer<typeof UniqueKey>;
 
 /** Outbox message (plan 4.4). Doc ID is deterministic: `${reason}_${refId}_${uid}`. */
@@ -90,9 +85,9 @@ export const OutboxMessage = z.object({
   attempts: z.number().int(),
   lastError: z.string().optional(),
   lockedBy: z.string().optional(),
-  lockedAt: FirestoreTimestamp.optional(),
-  createdAt: FirestoreTimestamp,
-  sentAt: FirestoreTimestamp.optional(),
+  lockedAt: TimestampValue.optional(),
+  createdAt: TimestampValue,
+  sentAt: TimestampValue.optional(),
   /** The finished text, filled in when it is delivered. */
   text: z.string().optional(),
 });
@@ -102,7 +97,7 @@ export const Certificate = z.object({
   uid: id,
   eventId: id,
   type: CertificateType,
-  issuedAt: FirestoreTimestamp,
+  issuedAt: TimestampValue,
   /** Printed on the PDF; copied so verification needs no other reads. */
   name: z.string(),
   eventName: z.string(),
@@ -126,31 +121,30 @@ export const EligibilityRules = z.object({
 });
 export type EligibilityRules = z.infer<typeof EligibilityRules>;
 
-export const Round = z.object({ id, name: z.string(), startAt: FirestoreTimestamp, endAt: FirestoreTimestamp });
+export const Round = z.object({ id, name: z.string(), startAt: TimestampValue, endAt: TimestampValue });
 
 export const Event = z.object({
   name: z.string(),
-  /** Short code volunteers type with their PIN on the scanner login. */
+  /** Short code volunteers type with their PIN to sign in. */
   code: z.string(),
   mode: EventMode,
-  startAt: FirestoreTimestamp,
-  endAt: FirestoreTimestamp,
+  startAt: TimestampValue,
+  endAt: TimestampValue,
   teamMin: z.number().int().min(1),
   teamMax: z.number().int().min(1),
   tracks: z.array(z.string()),
   rounds: z.array(Round),
   eligibilityRules: EligibilityRules,
-  deadlines: z.object({ teamLock: FirestoreTimestamp, submission: FirestoreTimestamp }),
+  deadlines: z.object({ teamLock: TimestampValue, submission: TimestampValue }),
   leaderboardVisible: z.boolean(),
-  rosterVersion: z.number().int(),
   /** Set when the team-lock job has run. */
-  teamsLockedAt: FirestoreTimestamp.optional(),
+  teamsLockedAt: TimestampValue.optional(),
   /** Submissions are refused once this is true (or after deadlines.submission). */
   submissionsLocked: z.boolean().optional(),
-  resultsPublishedAt: FirestoreTimestamp.optional(),
+  resultsPublishedAt: TimestampValue.optional(),
   /** Meals for the food counter (plan D21). */
   meals: z
-    .array(z.object({ id, name: z.string(), startAt: FirestoreTimestamp, endAt: FirestoreTimestamp }))
+    .array(z.object({ id, name: z.string(), startAt: TimestampValue, endAt: TimestampValue }))
     .optional(),
   counters: z.array(z.string()).optional(),
   /** Participant-facing copy, map, prizes and alumni (EventContent in api.ts). */
@@ -162,7 +156,7 @@ export const Participant = z.object({
   // Copied from users/{uid} so the admin list can filter and show them without extra reads.
   name: z.string(),
   college: z.string().optional(),
-  registeredAt: FirestoreTimestamp,
+  registeredAt: TimestampValue,
   status: ParticipantStatus,
   eligibility: z
     .object({
@@ -177,30 +171,26 @@ export const Participant = z.object({
   slotId: id.optional(),
   roomId: id.optional(),
   seat: z.string().optional(),
-  checkedInAt: FirestoreTimestamp.optional(),
+  checkedInAt: TimestampValue.optional(),
   /** ID of the official check-in (events/{id}/checkins/{checkinId}). */
   checkinId: z.string().optional(),
-  enrollment: z
-    .object({ status: EnrollmentStatus, devicePubKey: z.string().optional() })
-    .optional(),
+
   openToReplacement: z
     .object({ on: z.boolean(), skills: z.array(z.string()), availability: z.string() })
     .optional(),
-  /** SHA-256 of the backup code; the plain code is only shown on the participant's ID card. */
-  backupCode: z.string().optional(),
-  /** Event rosterVersion when this record last changed; the roster endpoint sends records newer than ?since. */
-  rosterVersion: z.number().int(),
+
   /** Set when this record was merged into another as a duplicate. */
   mergedInto: id.optional(),
   /** Set when the participant withdrew from their team (plan D11). */
-  withdrawnAt: FirestoreTimestamp.optional(),
+  withdrawnAt: TimestampValue.optional(),
 });
 export type Participant = z.infer<typeof Participant>;
 
 export const Team = z.object({
   name: z.string(),
   inviteCode: z.string(),
-  leaderUid: id,
+  /** Not set while the team has no members. */
+  leaderUid: id.optional(),
   memberUids: z.array(id),
   track: z.string().optional(),
   status: TeamStatus,
@@ -230,10 +220,10 @@ export type Duplicate = z.infer<typeof Duplicate>;
 export const WaitlistEntry = z.object({
   position: z.number().int(),
   eligible: z.boolean(),
-  offeredAt: FirestoreTimestamp.optional(),
+  offeredAt: TimestampValue.optional(),
   status: WaitlistStatus,
-  registeredAt: FirestoreTimestamp,
-  offerExpiresAt: FirestoreTimestamp.optional(),
+  registeredAt: TimestampValue,
+  offerExpiresAt: TimestampValue.optional(),
   /** Set when the replacement chain made the offer; that chain also expires it. */
   replacementId: id.optional(),
 });
@@ -244,23 +234,23 @@ export const Replacement = z.object({
   vacantUid: id,
   candidates: z.array(id),
   currentCandidate: id.optional(),
-  inviteExpiresAt: FirestoreTimestamp.optional(),
+  inviteExpiresAt: TimestampValue.optional(),
   /** Candidates who declined or let the invitation expire. */
   passed: z.array(id).default([]),
   /** Set when the candidate accepts; the admin approves after. */
   acceptedUid: id.optional(),
   status: ReplacementStatus,
-  createdAt: FirestoreTimestamp,
+  createdAt: TimestampValue,
 });
 export type Replacement = z.infer<typeof Replacement>;
 
 export const Slot = z.object({
-  startAt: FirestoreTimestamp,
-  endAt: FirestoreTimestamp,
+  startAt: TimestampValue,
+  endAt: TimestampValue,
   capacity: z.number().int().min(0),
   booked: z.number().int().min(0),
   /** Set when the post-slot rebalance has run. */
-  rebalancedAt: FirestoreTimestamp.optional(),
+  rebalancedAt: TimestampValue.optional(),
 });
 export type Slot = z.infer<typeof Slot>;
 
@@ -274,34 +264,15 @@ export const Room = z.object({
 });
 export type Room = z.infer<typeof Room>;
 
-/** Doc ID is the SHA-256 of the token; the plain token is only in the enrollment link. */
-export const EnrollToken = z.object({ uid: id, expiresAt: FirestoreTimestamp, used: z.boolean() });
-export type EnrollToken = z.infer<typeof EnrollToken>;
-
-/** Doc ID is the UUID from the volunteer device. Hash fields follow crypto.ChainEntryBody. */
+/** Someone marked as arrived by a volunteer or organizer. */
 export const Checkin = z.object({
   participantId: id,
-  deviceId: id,
   volunteerUid: id,
-  ts: z.string(), // ISO time from the volunteer device; part of the hash
-  method: CheckinMethod,
-  result: CheckinResult,
-  rejectReason: CheckinRejectReason.optional(),
-  overrideNote: z.string().optional(),
-  prevHash: z.string(),
-  entryHash: z.string(),
-  processed: z.boolean(),
-  flagged: z.boolean(),
-  chain: z.enum(["ok", "broken"]).optional(), // set by the server processor
-  /**
-   * The server's verdict. Kept apart from `result`, which is the device's own
-   * record and part of the hash, so the chain still verifies after processing.
-   */
-  serverResult: z.enum(["official", "duplicate", "rejected", "broken"]).optional(),
-  /** Organizer resolution of a flagged check-in. */
-  resolution: z
-    .object({ action: z.enum(["dismissed", "made_official"]), by: id, reason: z.string() })
-    .optional(),
+  ts: TimestampValue,
+  note: z.string().optional(),
+  undoneAt: TimestampValue.optional(),
+  undoneBy: id.optional(),
+  undoReason: z.string().optional(),
 });
 export type Checkin = z.infer<typeof Checkin>;
 
@@ -311,14 +282,14 @@ export const LiveStats = z.object({
   eligible: z.number().int(),
   flagged: z.number().int(),
   teams: z.number().int(),
-  enrolled: z.number().int(),
+
   checkedIn: z.number().int(),
   arrivedBySlot: z.record(z.string(), z.object({ expected: z.number(), arrived: z.number() })),
   roomOccupancy: z.record(z.string(), z.object({ capacity: z.number(), occupied: z.number() })),
   submissions: z.number().int(),
   outbox: z.object({ queued: z.number(), sent: z.number(), failed: z.number() }),
   openTickets: z.number().int(),
-  updatedAt: FirestoreTimestamp,
+  updatedAt: TimestampValue,
 });
 export type LiveStats = z.infer<typeof LiveStats>;
 
@@ -327,11 +298,11 @@ export type Audience = z.infer<typeof Audience>;
 
 export const ScheduleItem = z.object({
   title: z.string(),
-  startAt: FirestoreTimestamp,
-  endAt: FirestoreTimestamp,
+  startAt: TimestampValue,
+  endAt: TimestampValue,
   location: z.string().optional(),
   audience: Audience,
-  updatedAt: FirestoreTimestamp.optional(),
+  updatedAt: TimestampValue.optional(),
 });
 export type ScheduleItem = z.infer<typeof ScheduleItem>;
 
@@ -339,7 +310,7 @@ export const Problem = z.object({
   track: z.string(),
   title: z.string(),
   body: z.string(),
-  releaseAt: FirestoreTimestamp,
+  releaseAt: TimestampValue,
   released: z.boolean(),
 });
 export type Problem = z.infer<typeof Problem>;
@@ -350,19 +321,19 @@ export const Announcement = z.object({
   audience: Audience,
   emergency: z.boolean(),
   createdBy: id,
-  sentAt: FirestoreTimestamp.optional(),
+  sentAt: TimestampValue.optional(),
   seenCount: z.number().int(),
   /** How many people the announcement was queued for. */
   recipients: z.number().int().optional(),
 });
 export type Announcement = z.infer<typeof Announcement>;
 
-export const AnnouncementSeen = z.object({ seenAt: FirestoreTimestamp });
+export const AnnouncementSeen = z.object({ seenAt: TimestampValue });
 
 export const MentorSlot = z.object({
   mentorUid: id,
-  startAt: FirestoreTimestamp,
-  endAt: FirestoreTimestamp,
+  startAt: TimestampValue,
+  endAt: TimestampValue,
   track: z.string().optional(),
   teamId: id.optional(),
   status: MentorSlotStatus,
@@ -370,7 +341,7 @@ export const MentorSlot = z.object({
 });
 export type MentorSlot = z.infer<typeof MentorSlot>;
 
-export const ProgressUpdate = z.object({ teamId: id, text: z.string(), createdAt: FirestoreTimestamp });
+export const ProgressUpdate = z.object({ teamId: id, text: z.string(), createdAt: TimestampValue });
 export type ProgressUpdate = z.infer<typeof ProgressUpdate>;
 
 export const Ticket = z.object({
@@ -379,8 +350,8 @@ export const Ticket = z.object({
   text: z.string(),
   assignedTo: id.optional(),
   status: TicketStatus,
-  createdAt: FirestoreTimestamp,
-  resolvedAt: FirestoreTimestamp.optional(),
+  createdAt: TimestampValue,
+  resolvedAt: TimestampValue.optional(),
   resolution: z.string().optional(),
 });
 export type Ticket = z.infer<typeof Ticket>;
@@ -389,11 +360,11 @@ export const Task = z.object({
   title: z.string(),
   assignedTo: id.optional(),
   shift: z.string().optional(),
-  dueAt: FirestoreTimestamp.optional(),
+  dueAt: TimestampValue.optional(),
   status: TaskStatus,
   notes: z.string().optional(),
   /** Set when the reminder was queued, so it's sent once. */
-  remindedAt: FirestoreTimestamp.optional(),
+  remindedAt: TimestampValue.optional(),
 });
 export type Task = z.infer<typeof Task>;
 
@@ -401,7 +372,7 @@ export type Task = z.infer<typeof Task>;
 export const FoodClaim = z.object({
   uid: id,
   mealId: id,
-  claimedAt: FirestoreTimestamp,
+  claimedAt: TimestampValue,
   counter: z.string(),
   volunteerUid: id,
 });
@@ -411,8 +382,8 @@ export const TravelPlan = z.object({
   city: z.string(),
   route: z.string(),
   mode: z.string(),
-  departAt: FirestoreTimestamp,
-  arriveAt: FirestoreTimestamp,
+  departAt: TimestampValue,
+  arriveAt: TimestampValue,
 });
 export type TravelPlan = z.infer<typeof TravelPlan>;
 
@@ -424,7 +395,7 @@ export const Circle = z.object({
 });
 export type Circle = z.infer<typeof Circle>;
 
-export const CircleMessage = z.object({ uid: id, text: z.string(), sentAt: FirestoreTimestamp });
+export const CircleMessage = z.object({ uid: id, text: z.string(), sentAt: TimestampValue });
 
 export const RubricCriterion = z.object({
   id,
@@ -448,14 +419,14 @@ export const Submission = z.object({
   pptUrl: url.optional(),
   videoUrl: url.optional(),
   repo: z.string().optional(),
-  submittedAt: FirestoreTimestamp, // server time
+  submittedAt: TimestampValue, // server time
   version: z.number().int().min(1),
   receiptId: z.string(),
   description: z.string().optional(),
 });
 export type Submission = z.infer<typeof Submission>;
 
-/** Doc ID is `${judgeUid}_${teamId}`. */
+/** The ID is `${judgeUid}_${teamId}`, with the round added for extra rounds (DOC.score). */
 export const Score = z.object({
   judgeUid: id,
   teamId: id,
@@ -464,7 +435,7 @@ export const Score = z.object({
   total: z.number(),
   comment: z.string().optional(),
   locked: z.boolean(),
-  lockedAt: FirestoreTimestamp.optional(),
+  lockedAt: TimestampValue.optional(),
 });
 export type Score = z.infer<typeof Score>;
 
@@ -482,7 +453,7 @@ export const Leaderboard = z.object({
   ),
   /** Judges whose average is far from the panel's (|z| ≥ 1.5). */
   outlierJudges: z.array(z.object({ judgeUid: id, average: z.number(), z: z.number() })).default([]),
-  computedAt: FirestoreTimestamp,
+  computedAt: TimestampValue,
 });
 export type Leaderboard = z.infer<typeof Leaderboard>;
 
@@ -492,13 +463,13 @@ export const Reward = z.object({
   type: z.string(),
   sponsor: z.string().optional(),
   winnerTeamId: id.optional(),
-  dueAt: FirestoreTimestamp,
+  dueAt: TimestampValue,
   status: RewardStatus,
   proofUrl: url.optional(),
-  confirmedAt: FirestoreTimestamp.optional(),
+  confirmedAt: TimestampValue.optional(),
   /** Set by the overdue job when dueAt passes before delivery. */
   overdue: z.boolean().optional(),
-  history: z.array(z.object({ at: FirestoreTimestamp, by: id, status: RewardStatus, note: z.string().optional() })).default([]),
+  history: z.array(z.object({ at: TimestampValue, by: id, status: RewardStatus, note: z.string().optional() })).default([]),
 });
 export type Reward = z.infer<typeof Reward>;
 
@@ -508,10 +479,10 @@ export const Complaint = z.object({
   text: z.string(),
   evidenceUrls: z.array(url).default([]),
   status: ComplaintStatus,
-  deadline: FirestoreTimestamp,
-  history: z.array(z.object({ at: FirestoreTimestamp, by: id, note: z.string() })).default([]),
-  createdAt: FirestoreTimestamp,
-  escalatedAt: FirestoreTimestamp.optional(),
+  deadline: TimestampValue,
+  history: z.array(z.object({ at: TimestampValue, by: id, note: z.string() })).default([]),
+  createdAt: TimestampValue,
+  escalatedAt: TimestampValue.optional(),
 });
 export type Complaint = z.infer<typeof Complaint>;
 
@@ -542,10 +513,14 @@ export const AuditEntry = z.object({
   before: z.unknown().optional(),
   after: z.unknown().optional(),
   reason: z.string().optional(),
-  ts: FirestoreTimestamp,
+  ts: TimestampValue,
 });
 export type AuditEntry = z.infer<typeof AuditEntry>;
 
-/** Firebase Auth custom claims (plan 4.1). */
-export const Claims = z.object({ role: Role, eventId: z.string() });
-export type Claims = z.infer<typeof Claims>;
+/** Trims skills and drops repeats: "ml" and "ML" are the same skill. The first spelling stays. */
+export function uniqueSkills(skills: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const s of skills.map((x) => x.trim()).filter(Boolean)) if (!seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
+  return [...seen.values()];
+}
+export const SkillList = z.array(z.string().trim().min(1).max(40)).max(30).transform(uniqueSkills);

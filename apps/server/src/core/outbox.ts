@@ -1,6 +1,5 @@
-import { FieldValue, type Timestamp } from "firebase-admin/firestore";
-import { COL, type Channel, type Priority } from "@hackos/shared";
-import { db } from "./firebase.js";
+import { COL, type Channel, type Priority } from "@aura/shared";
+import { ALREADY_EXISTS, FieldValue, db, type Timestamp } from "./db.js";
 import { stats } from "./stats.js";
 
 export interface EnqueueInput {
@@ -39,7 +38,7 @@ export async function enqueue(m: EnqueueInput): Promise<boolean> {
   try {
     await db.collection(COL.outbox).doc(outboxId(m.dedupeKey, m.uid)).create(outboxDoc(m));
   } catch (err) {
-    if ((err as { code?: number }).code === 6) return false; // ALREADY_EXISTS
+    if ((err as { code?: number }).code === ALREADY_EXISTS) return false;
     throw err;
   }
   if (m.eventId) stats.inc(m.eventId, "outbox.queued");
@@ -47,28 +46,15 @@ export async function enqueue(m: EnqueueInput): Promise<boolean> {
 }
 
 /**
- * Queues many messages (fan-out). Uses BulkWriter, which batches writes and
- * retries; messages that already exist are skipped. Returns how many were new.
+ * Queues many messages together. Messages that already exist are skipped.
+ * Returns how many were new.
  */
 export async function enqueueMany(messages: EnqueueInput[]): Promise<number> {
   if (messages.length === 0) return 0;
-  const writer = db.bulkWriter();
-  let created = 0;
-  writer.onWriteError((e) => {
-    if (e.code === 6) return false; // already queued: skip, don't retry
-    return e.failedAttempts < 3;
-  });
-  for (const m of messages) {
-    writer
-      .create(db.collection(COL.outbox).doc(outboxId(m.dedupeKey, m.uid)), outboxDoc(m))
-      .then(() => {
-        created++;
-        if (m.eventId) stats.inc(m.eventId, "outbox.queued");
-      })
-      .catch(() => {});
-  }
-  await writer.close();
-  return created;
+  const rows = messages.map((m) => ({ ref: db.collection(COL.outbox).doc(outboxId(m.dedupeKey, m.uid)), data: outboxDoc(m), eventId: m.eventId }));
+  const added = await db.createMissing(rows);
+  for (const r of rows) if (r.eventId && added.has(r.ref.path)) stats.inc(r.eventId, "outbox.queued");
+  return added.size;
 }
 
 /** Delivered messages for one person at one event, newest first. */

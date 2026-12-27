@@ -1,10 +1,10 @@
-import { COL, PARTICIPANT_STATUSES } from "@hackos/shared";
+import { COL, PARTICIPANT_STATUSES } from "@aura/shared";
+import { db, type Query } from "../../core/db.js";
 import { col } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 
-// Analytics (plan D28). Counting uses count() aggregations wherever possible.
+// Analytics (plan D28).
 
-const count = async (q: FirebaseFirestore.Query) => (await q.count().get()).data().count;
+const count = (q: Query) => q.count();
 const round = (x: number, d = 4) => Math.round(x * 10 ** d) / 10 ** d;
 
 export async function analytics(eventId: string) {
@@ -12,16 +12,16 @@ export async function analytics(eventId: string) {
 
   // Funnel: how many people reached each stage. A person at a later stage has
   // passed every earlier one, so each stage counts everyone at it or beyond.
-  const flow = ["registered", "eligible", "team_locked", "travel_booked", "enrolled", "checked_in", "room_assigned", "submitted", "results", "reward_received"];
-  const statusSnap = await participants.select("status", "eligibility", "mergedInto", "checkedInAt", "enrollment").get();
+  const flow = ["registered", "eligible", "team_locked", "travel_booked", "checked_in", "room_assigned", "submitted", "results", "reward_received"];
+  const statusSnap = await participants.get();
   const active = statusSnap.docs.filter((p) => !p.get("mergedInto"));
   const idx = (s: string) => flow.indexOf(s);
   // Each person's furthest stage: their status, or further if a flag shows it
-  // (an enrolled ID, a check-in). Counting "at or beyond" keeps the funnel decreasing.
+  // (a check-in). Counting "at or beyond" keeps the funnel decreasing.
   const furthest = active.map((p) => {
     let f = Math.max(0, idx(p.get("status")));
     if (p.get("eligibility.result") === "eligible") f = Math.max(f, idx("eligible"));
-    if (p.get("enrollment.status") === "enrolled") f = Math.max(f, idx("enrolled"));
+
     if (p.get("checkedInAt")) f = Math.max(f, idx("checked_in"));
     return f;
   });
@@ -44,7 +44,7 @@ export async function analytics(eventId: string) {
   const [sent, failed] = await Promise.all([count(outbox.where("status", "==", "sent")), count(outbox.where("status", "==", "failed"))]);
 
   // Judge spread: for each team, the standard deviation of its judges' totals; then the average.
-  const scores = await col(eventId, "scores").where("locked", "==", true).select("teamId", "total").get();
+  const scores = await col(eventId, "scores").where("locked", "==", true).get();
   const byTeam = new Map<string, number[]>();
   for (const s of scores.docs) byTeam.set(s.get("teamId"), [...(byTeam.get(s.get("teamId")) ?? []), s.get("total")]);
   const spreads = [...byTeam.values()]

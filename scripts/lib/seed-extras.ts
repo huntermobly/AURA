@@ -1,14 +1,13 @@
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { COL, DOC, eventPath } from "@hackos/shared";
+import { COL, DOC, eventPath } from "@aura/shared";
+import { FieldValue, Timestamp, db } from "../../apps/server/src/core/db.js";
 import { balanceAssignments } from "../../apps/server/src/admin/judging/assign.js";
 import { computeLeaderboard, weightedTotal } from "../../apps/server/src/admin/judging/scoring.js";
 import { generateMentorSlots } from "../../apps/server/src/admin/mentors/routes.js";
-import { db } from "../../apps/server/src/core/firebase.js";
 import { ensureDefaultTemplates } from "../../apps/server/src/core/templates.js";
 
 // Seed data for D16–D26: schedule, problems, mentors' calendars, judging with
-// scores (one deliberately harsh judge), food, tasks, tickets, rewards,
-// complaints and ratings.
+// scores (one deliberately harsh judge), food, tasks, tickets, rewards and
+// complaints. No ratings: those open after the event.
 
 export interface ExtrasInput {
   eventId: string;
@@ -30,7 +29,7 @@ const ts = (ms: number) => Timestamp.fromMillis(ms);
 export async function seedExtras(x: ExtrasInput) {
   const { eventId, startAt, rnd } = x;
   const col = (sub: Parameters<typeof eventPath>[1]) => db.collection(eventPath(eventId, sub));
-  const w = db.bulkWriter();
+  const w = db.batch();
 
   // ---------- schedule (D16) ----------
   const schedule = [
@@ -99,7 +98,7 @@ export async function seedExtras(x: ExtrasInput) {
       const criteria = Object.fromEntries(
         rubric.map((c) => [c.id, Math.max(0, Math.min(c.max, Math.round(quality.get(teamId)! + (rnd() - 0.5) * 2 + bias)))]),
       );
-      w.set(col("scores").doc(`${judgeUid}_${teamId}`), {
+      w.set(db.doc(DOC.score(eventId, judgeUid, teamId)), {
         judgeUid,
         teamId,
         round: "current",
@@ -111,7 +110,7 @@ export async function seedExtras(x: ExtrasInput) {
     }
   }
 
-  // ---------- RewardLink, complaints, ratings (D26) ----------
+  // ---------- RewardLink and complaints (D26) ----------
   const prizes = [
     { prize: "First prize", amount: 50000, type: "cash", sponsor: "Acme Bank" },
     { prize: "Second prize", amount: 30000, type: "cash", sponsor: "Acme Bank" },
@@ -148,15 +147,8 @@ export async function seedExtras(x: ExtrasInput) {
     history: [],
     createdAt: FieldValue.serverTimestamp(),
   });
-  const score = () => 3 + Math.floor(rnd() * 3);
-  for (const uid of x.participants.slice(0, 20)) {
-    w.set(col("ratings").doc(uid), {
-      scores: { organization: score(), mentors: score(), judging: score(), comms: score(), infra: score(), rewards: score() },
-      text: rnd() > 0.5 ? "Great event, loved the mentors." : undefined,
-    });
-  }
 
-  await w.close();
+  await w.commit();
 
   for (const [i, uid] of x.mentors.entries()) {
     await generateMentorSlots(eventId, uid, [{ startAt: new Date(startAt + 2 * HOUR), endAt: new Date(startAt + 5 * HOUR) }], 15, mentorTracks[i]);

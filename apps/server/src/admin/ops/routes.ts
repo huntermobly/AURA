@@ -1,23 +1,23 @@
 import { Router } from "express";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
-  FoodScanBody,
+  FoodClaimBody,
   MealsBody,
   TaskBody,
   TaskUpdateBody,
   TicketAssignBody,
   TicketResolveBody,
   TicketStatus,
-} from "@hackos/shared";
+} from "@aura/shared";
 import { z } from "zod";
+import { ALREADY_EXISTS, FieldValue, Timestamp, db, type Query } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col, eventRef, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
-import { verifyFoodPass } from "../../core/foodpass.js";
+
 import { badRequest, conflict, forbidden, HttpError, isoToTs, notFound } from "../../core/http.js";
 import { enqueue } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
+import { formatWhen } from "../../core/time.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
 // Volunteer operations (plan D21): tasks, help-desk tickets, food counter.
@@ -28,7 +28,7 @@ export const opsRouter = Router({ mergeParams: true });
 // ---------- tasks ----------
 
 opsRouter.get("/tasks", requireRole("organizer", "volunteer"), async (req, res) => {
-  let q: FirebaseFirestore.Query = col(eventIdOf(req), "tasks");
+  let q: Query = col(eventIdOf(req), "tasks");
   if (req.user!.role === "volunteer") q = q.where("assignedTo", "==", req.user!.uid);
   const snap = await q.get();
   res.json({ items: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
@@ -76,7 +76,7 @@ export async function remindDueTasks(eventId: string, now = Date.now()) {
       channel: "app",
       uid: t.get("assignedTo"),
       template: "task_reminder",
-      vars: { title: t.get("title"), dueAt: (t.get("dueAt") as Timestamp).toDate().toISOString() },
+      vars: { title: t.get("title"), dueAt: formatWhen(t.get("dueAt")) },
       dedupeKey: `task_reminder_${t.id}`,
       eventId,
     });
@@ -90,7 +90,7 @@ export async function remindDueTasks(eventId: string, now = Date.now()) {
 
 opsRouter.get("/tickets", requireRole("organizer", "volunteer"), async (req, res) => {
   const { status } = parseQuery(req, z.object({ status: TicketStatus.optional() }));
-  let q: FirebaseFirestore.Query = col(eventIdOf(req), "tickets");
+  let q: Query = col(eventIdOf(req), "tickets");
   if (status) q = q.where("status", "==", status);
   const snap = await q.get();
   const items = snap.docs
@@ -152,17 +152,17 @@ opsRouter.put("/food/config", requireRole("organizer"), async (req, res) => {
   res.json({ meals, counters: body.counters });
 });
 
-/** Grace around each meal window, so a slightly early or late scan still works. */
+/** Grace around each meal window, so someone slightly early or late still gets their food. */
 const MEAL_GRACE_MS = 30 * 60_000;
 
 /**
- * Counter scan. The claim document's ID is `${uid}_${mealId}` and is created,
- * never overwritten, so the same pass for the same meal is accepted only once.
+ * Marks a meal as collected. The claim's ID is `${uid}_${mealId}` and it is
+ * created, never overwritten, so each person gets each meal once.
  */
-opsRouter.post("/food/scan", requireRole("volunteer", "organizer"), async (req, res) => {
+opsRouter.post("/food/claim", requireRole("volunteer", "organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
-  const body = parseBody(req, FoodScanBody);
-  const { uid } = verifyFoodPass(body.token, eventId);
+  const body = parseBody(req, FoodClaimBody);
+  const uid = body.participantId;
   const event = await getEvent(eventId);
 
   const meal = (event.meals as { id: string; name: string; startAt: Timestamp; endAt: Timestamp }[] | undefined)?.find((m) => m.id === body.mealId);
@@ -174,12 +174,13 @@ opsRouter.post("/food/scan", requireRole("volunteer", "organizer"), async (req, 
 
   const p = await col(eventId, "participants").doc(uid).get();
   if (!p.exists || p.get("mergedInto") || p.get("withdrawnAt")) throw notFound("Participant");
+  if (!p.get("checkedInAt")) throw conflict(`${p.get("name")} hasn't checked in yet`);
 
   const ref = col(eventId, "food").doc(`${uid}_${body.mealId}`);
   try {
     await ref.create({ uid, mealId: body.mealId, claimedAt: FieldValue.serverTimestamp(), counter: body.counter, volunteerUid: req.user!.uid });
   } catch (err) {
-    if ((err as { code?: number }).code !== 6) throw err;
+    if ((err as { code?: number }).code !== ALREADY_EXISTS) throw err;
     const prev = await ref.get();
     throw new HttpError(409, "ALREADY_CLAIMED", `${p.get("name")} already collected ${meal.name}`, {
       claimedAt: prev.get("claimedAt")?.toDate().toISOString(),
@@ -197,7 +198,7 @@ opsRouter.get("/food/stats", requireRole("organizer"), async (req, res) => {
     meals.map(async (m) => ({
       mealId: m.id,
       name: m.name,
-      claimed: (await col(eventId, "food").where("mealId", "==", m.id).count().get()).data().count,
+      claimed: await col(eventId, "food").where("mealId", "==", m.id).count(),
     })),
   );
   res.json({ items: counts });

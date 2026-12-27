@@ -1,11 +1,10 @@
 import { Router } from "express";
-import { Timestamp } from "firebase-admin/firestore";
-import { COL, MentorAvailabilityBody, MentorNoteBody, MentorTracksBody } from "@hackos/shared";
+import { COL, MentorAvailabilityBody, MentorNoteBody, MentorTracksBody } from "@aura/shared";
 import { z } from "zod";
+import { Timestamp, db, type Query } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { badRequest, forbidden, notFound } from "../../core/http.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
@@ -36,32 +35,24 @@ export async function generateMentorSlots(
   track?: string,
 ) {
   const step = slotMinutes * 60_000;
-  const writer = db.bulkWriter();
-  writer.onWriteError((e) => e.code !== 6 && e.failedAttempts < 3);
-  let created = 0;
-  for (const w of windows) {
-    for (let t = w.startAt.getTime(); t + step <= w.endAt.getTime(); t += step) {
-      writer
-        .create(col(eventId, "mentorSlots").doc(`${mentorUid}_${t}`), {
-          mentorUid,
-          startAt: Timestamp.fromMillis(t),
-          endAt: Timestamp.fromMillis(t + step),
-          track,
-          status: "open",
-        })
-        .then(() => created++)
-        .catch(() => {});
-    }
-  }
-  await writer.close();
-  return created;
+  const rows = windows.flatMap((w) => {
+    const count = Math.max(0, Math.floor((w.endAt.getTime() - w.startAt.getTime()) / step));
+    return Array.from({ length: count }, (_, i) => {
+      const t = w.startAt.getTime() + i * step;
+      return {
+        ref: col(eventId, "mentorSlots").doc(`${mentorUid}_${t}`),
+        data: { mentorUid, startAt: Timestamp.fromMillis(t), endAt: Timestamp.fromMillis(t + step), track, status: "open" },
+      };
+    });
+  });
+  return (await db.createMissing(rows)).size;
 }
 
 mentorsRouter.get("/mentors", requireRole("organizer"), async (req, res) => {
   const eventId = eventIdOf(req);
   const [mentors, slots] = await Promise.all([
     db.collection(COL.users).where("eventId", "==", eventId).where("role", "==", "mentor").get(),
-    col(eventId, "mentorSlots").select("mentorUid", "status").get(),
+    col(eventId, "mentorSlots").get(),
   ]);
   res.json({
     items: mentors.docs.map((m) => {
@@ -112,7 +103,7 @@ mentorsRouter.get("/mentor-slots", requireRole("organizer", "mentor"), async (re
   const eventId = eventIdOf(req);
   const q = parseQuery(req, z.object({ mentorUid: z.string().optional(), status: z.string().optional() }));
   const mentorUid = req.user!.role === "mentor" ? req.user!.uid : q.mentorUid;
-  let query: FirebaseFirestore.Query = col(eventId, "mentorSlots");
+  let query: Query = col(eventId, "mentorSlots");
   if (mentorUid) query = query.where("mentorUid", "==", mentorUid);
   if (q.status) query = query.where("status", "==", q.status);
   const snap = await query.get();
@@ -133,7 +124,7 @@ mentorsRouter.patch("/mentor-slots/:id/notes", requireRole("organizer", "mentor"
   res.json({ ok: true });
 });
 
-/** Team progress feed for mentors (participants post updates in Phase 2). */
+/** Team progress feed for mentors (teams post updates in the student app). */
 mentorsRouter.get("/teams/:teamId/progress", requireRole("organizer", "mentor"), async (req, res) => {
   const eventId = eventIdOf(req);
   const teamId = param(req, "teamId");

@@ -1,4 +1,4 @@
-// Firestore collection paths (plan 4.2). Use these instead of typing paths by hand.
+// Database paths (plan 4.2). Use these instead of typing paths by hand.
 
 export const COL = {
   users: "users",
@@ -18,7 +18,7 @@ export const EVENT_SUBCOLLECTIONS = [
   "replacements",
   "slots",
   "rooms",
-  "enrollTokens",
+
   "checkins",
   "stats",
   "schedule",
@@ -41,7 +41,7 @@ export const EVENT_SUBCOLLECTIONS = [
   "ratings",
   "connections",
   "audit",
-  // Server-only: doc ID is a keyed hash of the volunteer's scanner PIN (plan D5).
+  // Server-only: the row ID is a keyed hash of the volunteer's PIN (plan D5).
   "volunteerPins",
 ] as const;
 export type EventSubcollection = (typeof EVENT_SUBCOLLECTIONS)[number];
@@ -55,8 +55,9 @@ export const DOC = {
   liveStats: (eventId: string) => `events/${eventId}/stats/live`,
   rubric: (eventId: string) => `events/${eventId}/rubric/current`,
   leaderboard: (eventId: string) => `events/${eventId}/leaderboard/current`,
-  uniqueKey: (type: "phone" | "email", hash: string) => `uniqueKeys/${type}_${hash}`,
+  uniqueKey: (emailHash: string) => `uniqueKeys/email_${emailHash}`,
   food: (eventId: string, uid: string, mealId: string) => `events/${eventId}/food/${uid}_${mealId}`,
-  score: (eventId: string, judgeUid: string, teamId: string) =>
-    `events/${eventId}/scores/${judgeUid}_${teamId}`,
+  /** One score per judge, team and round. "current" is the main round. */
+  score: (eventId: string, judgeUid: string, teamId: string, round = "current") =>
+    `events/${eventId}/scores/${judgeUid}_${teamId}${round === "current" ? "" : `_${round}`}`,
 } as const;

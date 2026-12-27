@@ -4,15 +4,17 @@ import { updateSeenCounts } from "../admin/announcements/announcements.js";
 import { remindDueTasks } from "../admin/ops/routes.js";
 import { releaseDueProblems } from "../admin/problems/problems.js";
 import { escalateOverdueComplaints, markOverdueRewards } from "../admin/rewards/rewards.js";
-import { startCheckinListener } from "../admin/checkins/processor.js";
+
 import { expireInvites } from "../admin/replacement/replacement.service.js";
 import { expireWaitlistOffers } from "../admin/replacement/waitlist.js";
 import { lockTeamsIfDue } from "../admin/teams/lock.js";
 import { listEventIds } from "../core/events.js";
 import { stats } from "../core/stats.js";
-import { matchTravelCircles, sendMentorReminders, sendProgressReminders } from "../participant/jobs.js";
+import { removeExpired } from "../core/accounts.js";
+import { matchTravelCircles } from "../participant/circles.js";
+import { sendMentorReminders, sendProgressReminders } from "../participant/jobs.js";
 
-// Cron jobs and Firestore listeners (replace scheduled and triggered Cloud Functions).
+// Jobs that run on a schedule while the server is on.
 
 function forEachEvent(name: string, fn: (eventId: string) => Promise<unknown>) {
   return async () => {
@@ -46,9 +48,10 @@ export function startJobs(): () => void {
       noOverlap: true,
     }),
     cron.schedule("*/5 * * * *", forEachEvent("rebalance", rebalanceDueSlots), { name: "rebalance", noOverlap: true }),
-    cron.schedule("*/5 * * * *", forEachEvent("mentorReminders", sendMentorReminders), { name: "mentorReminders", noOverlap: true }),
+    cron.schedule("* * * * *", forEachEvent("mentorReminders", sendMentorReminders), { name: "mentorReminders", noOverlap: true }),
     cron.schedule("0 */3 * * *", forEachEvent("progressReminders", sendProgressReminders), { name: "progressReminders", noOverlap: true }),
     cron.schedule("*/30 * * * *", forEachEvent("travelCircles", matchTravelCircles), { name: "travelCircles", noOverlap: true }),
+    cron.schedule("15 * * * *", () => removeExpired().catch((e) => console.error("[job:removeExpired] failed", e)), { name: "removeExpired", noOverlap: true }),
     // Nightly full recount corrects any drift in the live counters.
     cron.schedule("0 3 * * *", forEachEvent("statsRecompute", stats.recompute), {
       name: "statsRecompute",
@@ -56,12 +59,10 @@ export function startJobs(): () => void {
     }),
   ];
   stats.start();
-  const stopListener = startCheckinListener();
-  console.log("[jobs] cron jobs and check-in listener started");
+  console.log("[jobs] started");
 
   return () => {
     for (const t of tasks) void t.stop();
     stats.stop();
-    stopListener();
   };
 }

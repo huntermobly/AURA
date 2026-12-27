@@ -32,7 +32,7 @@ function line(input: CertificatePdfInput): string {
 export async function certificatePdf(input: CertificatePdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${TITLES[input.type]} – ${input.name}`);
-  pdf.setAuthor("HACKOS");
+  pdf.setAuthor("AURA");
   const page = pdf.addPage([842, 595]); // A4 landscape
   const { width, height } = page.getSize();
   const serif = await pdf.embedFont(StandardFonts.TimesRomanBold);
@@ -49,7 +49,7 @@ export async function certificatePdf(input: CertificatePdfInput): Promise<Uint8A
     page.drawText(safe, { x: (width - font.widthOfTextAtSize(safe, size)) / 2, y, size, font, color });
   };
 
-  center("HACKOS", height - 110, 16, sans, accent);
+  center("AURA", height - 110, 16, sans, accent);
   center(TITLES[input.type], height - 170, 36, serif);
   center("This is to certify that", height - 230, 14);
   center(input.name, height - 285, 32, serif, accent);

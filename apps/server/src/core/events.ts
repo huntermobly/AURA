@@ -1,9 +1,8 @@
-import type { DocumentData } from "firebase-admin/firestore";
-import { eventPath, type EventSubcollection } from "@hackos/shared";
-import { db } from "./firebase.js";
+import { eventPath, type EventSubcollection } from "@aura/shared";
+import { db, type DocumentData } from "./db.js";
 import { notFound } from "./http.js";
 
-/** A subcollection of events/{eventId}. */
+/** The rows of one kind that belong to an event. */
 export function col(eventId: string, sub: EventSubcollection) {
   return db.collection(eventPath(eventId, sub));
 }
@@ -20,7 +19,7 @@ export async function getEvent(eventId: string): Promise<DocumentData & { id: st
 
 /** All active events (jobs loop over these). */
 export async function listEventIds(): Promise<string[]> {
-  const snap = await db.collection("events").select().get();
+  const snap = await db.collection("events").get();
   return snap.docs.map((d) => d.id);
 }
 

@@ -1,10 +1,9 @@
 import { randomInt } from "node:crypto";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { COL } from "@hackos/shared";
+import { COL } from "@aura/shared";
+import { FieldValue, Timestamp, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { config } from "../../core/config.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict } from "../../core/http.js";
 import { enqueueMany } from "../../core/outbox.js";
 import { certificatePdf } from "./pdf.js";
@@ -66,10 +65,10 @@ export async function issueCertificates(
 ) {
   const event = await getEvent(eventId);
   const recipients = await recipientsFor(eventId, type, uids, topTeams);
-  const existing = await db.collection(COL.certificates).where("eventId", "==", eventId).where("type", "==", type).select("uid").get();
+  const existing = await db.collection(COL.certificates).where("eventId", "==", eventId).where("type", "==", type).get();
   const have = new Set(existing.docs.map((d) => d.get("uid") as string));
 
-  const batch = db.bulkWriter();
+  const batch = db.batch();
   const issued: { certId: string; uid: string }[] = [];
   for (const r of recipients) {
     if (have.has(r.uid)) continue;
@@ -86,7 +85,7 @@ export async function issueCertificates(
     });
     issued.push({ certId, uid: r.uid });
   }
-  await batch.close();
+  await batch.commit();
   await enqueueMany(
     issued.map((c) => ({
       channel: "app" as const,

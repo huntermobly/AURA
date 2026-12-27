@@ -1,7 +1,6 @@
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { col, eventRef, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { enqueueMany, type EnqueueInput } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
 import { runEligibility } from "../eligibility/engine.js";
@@ -36,7 +35,7 @@ export async function lockTeams(eventId: string) {
     ? await db.getAll(...memberUids.map((uid) => col(eventId, "participants").doc(uid)))
     : [];
 
-  const writer = db.bulkWriter();
+  const writer = db.batch();
   for (const t of teams.docs) writer.update(t.ref, { status: "locked" });
   for (const r of requests.docs) {
     writer.update(r.ref, { status: "rejected", reason: "Team lock deadline passed" });
@@ -54,7 +53,7 @@ export async function lockTeams(eventId: string) {
       eventId,
     });
   }
-  await writer.close();
+  await writer.commit();
   await enqueueMany(messages);
   await writeAudit({
     eventId,

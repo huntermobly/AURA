@@ -20,7 +20,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 }
 
 export function StatusPill({ status }: { status: string }) {
-  const tone = /eligible|valid|approved|enrolled|done|official/i.test(status) ? "good" : /reject|broken|revoked|failed/i.test(status) ? "danger" : /flag|pending|invited|queued/i.test(status) ? "warning" : "neutral";
+  const tone = /eligible|valid|approved|active|done|delivered/i.test(status) ? "good" : /reject|withdrawn|failed/i.test(status) ? "danger" : /flag|pending|invited|queued/i.test(status) ? "warning" : "neutral";
   return <Badge tone={tone}>{status.replaceAll("_", " ")}</Badge>;
 }
 

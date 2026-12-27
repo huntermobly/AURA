@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { MoveParticipantBody, RoomBody, SlotBody } from "@hackos/shared";
+import { MoveParticipantBody, RoomBody, SlotBody } from "@aura/shared";
+import { db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
 import { col } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict, isoToTs, notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 import { parseBody } from "../../core/validate.js";

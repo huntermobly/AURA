@@ -1,6 +1,5 @@
 import { randomInt } from "node:crypto";
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
 import {
   ChangeRoleBody,
   COL,
@@ -9,12 +8,13 @@ import {
   STAFF_ROLES,
   VolunteerLoginBody,
   type StaffRole,
-} from "@hackos/shared";
+} from "@aura/shared";
+import { FieldValue, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { requireRole, param } from "../../core/auth.js";
-import { decrypt, encrypt, hashEmail, lookupHash, randomToken } from "../../core/crypto.js";
+import { endAllSessions, findAccount, saveAccount, startSession } from "../../core/accounts.js";
+import { decrypt, lookupHash } from "../../core/crypto.js";
 import { col, getEvent } from "../../core/events.js";
-import { auth, db } from "../../core/firebase.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../../core/http.js";
 import { strictLimiter } from "../../core/rateLimit.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
@@ -55,36 +55,17 @@ staffRouter.post("/", requireRole("organizer"), async (req, res) => {
   const eventId = scopeFor(req.user!, body.role, body.eventId);
   await getEvent(eventId);
 
-  let record;
-  try {
-    record = await auth.getUserByEmail(body.email);
-  } catch {
-    record = await auth.createUser({ email: body.email, displayName: body.name });
+  const existing = await findAccount(body.email);
+  if (existing) {
+    const role = existing.get("role");
+    if (!STAFF_ROLES.includes(role)) throw conflict(`This email already has the role "${role}"`);
+    // Taking over an account from another event, or an organizer's, needs the right to manage it.
+    scopeFor(req.user!, role, existing.get("eventId"));
   }
-  const existingRole = record.customClaims?.role;
-  if (existingRole && !STAFF_ROLES.includes(existingRole)) {
-    throw conflict(`This email already has the role "${existingRole}"`);
-  }
-
-  const claims = { role: body.role, eventId };
-  await auth.setCustomUserClaims(record.uid, claims);
-  const doc = {
-    name: body.name,
-    role: body.role,
-    eventId,
-    emailHash: hashEmail(body.email),
-    emailEnc: encrypt(body.email),
-    skills: [],
-    disabled: false,
-  };
-  const batch = db.batch();
-  batch.set(db.collection(COL.users).doc(record.uid), doc, { merge: true });
-  await writeAudit(
-    { eventId, actor: req.user!.uid, action: "staff.create", target: record.uid, after: claims },
-    batch,
-  );
-  await batch.commit();
-  res.status(201).json({ uid: record.uid, ...claims, name: body.name, email: body.email });
+  const uid = await saveAccount(body.email, { name: body.name, role: body.role, eventId, disabled: false });
+  if (existing) await endAllSessions(uid);
+  await writeAudit({ eventId, actor: req.user!.uid, action: "staff.create", target: uid, after: { role: body.role, eventId } });
+  res.status(201).json({ uid, role: body.role, eventId, name: body.name, email: body.email });
 });
 
 staffRouter.get("/", requireRole("organizer"), async (req, res) => {
@@ -113,8 +94,6 @@ staffRouter.patch("/:uid/role", requireRole("organizer"), async (req, res) => {
   scopeFor(req.user!, staff.role, staff.eventId);
   scopeFor(req.user!, body.role, staff.eventId);
 
-  await auth.setCustomUserClaims(uid, { role: body.role, eventId: staff.eventId });
-  await auth.revokeRefreshTokens(uid); // the new role applies at the next sign-in
   const batch = db.batch();
   batch.update(staff.snap.ref, { role: body.role });
   await writeAudit(
@@ -130,6 +109,7 @@ staffRouter.patch("/:uid/role", requireRole("organizer"), async (req, res) => {
     batch,
   );
   await batch.commit();
+  await endAllSessions(uid); // they sign in again with the new role
   res.json({ uid, role: body.role });
 });
 
@@ -139,8 +119,6 @@ staffRouter.post("/:uid/disable", requireRole("organizer"), async (req, res) => 
   const staff = await loadStaff(uid);
   scopeFor(req.user!, staff.role, staff.eventId);
 
-  await auth.updateUser(uid, { disabled: body.disabled });
-  if (body.disabled) await auth.revokeRefreshTokens(uid);
   const batch = db.batch();
   batch.update(staff.snap.ref, { disabled: body.disabled });
   await writeAudit(
@@ -154,10 +132,11 @@ staffRouter.post("/:uid/disable", requireRole("organizer"), async (req, res) => 
     batch,
   );
   await batch.commit();
+  if (body.disabled) await endAllSessions(uid);
   res.json({ uid, disabled: body.disabled });
 });
 
-/** Issues a new 6-digit scanner PIN. The PIN is returned once and only its hash is stored. */
+/** Issues a new 6-digit volunteer PIN. The PIN is returned once and only its hash is stored. */
 staffRouter.post("/:uid/pin", requireRole("organizer"), async (req, res) => {
   const uid = param(req, "uid");
   const staff = await loadStaff(uid);
@@ -190,7 +169,7 @@ staffRouter.post("/:uid/pin", requireRole("organizer"), async (req, res) => {
   throw new HttpError(503, "PIN_EXHAUSTED", "Could not generate a unique PIN, try again");
 });
 
-/** Public: event code + PIN → Firebase custom token for the scanner (plan A2/A13). */
+/** Public: a volunteer signs in with the event code and their PIN (plan A2). */
 volunteerLoginRouter.post("/volunteer-login", strictLimiter, async (req, res) => {
   const body = parseBody(req, VolunteerLoginBody);
   const fail = () => new HttpError(401, "BAD_LOGIN", "Wrong event code or PIN");
@@ -205,12 +184,5 @@ volunteerLoginRouter.post("/volunteer-login", strictLimiter, async (req, res) =>
   const user = await db.collection(COL.users).doc(uid).get();
   if (user.get("disabled") || user.get("role") !== "volunteer") throw fail();
 
-  const token = await auth.createCustomToken(uid, { role: "volunteer", eventId: event.id });
-  res.json({
-    token,
-    eventId: event.id,
-    name: user.get("name"),
-    /** Suggested scanner device ID; the app keeps its own once it has one. */
-    deviceId: `vd_${randomToken(9)}`,
-  });
+  res.json({ token: await startSession(uid) });
 });

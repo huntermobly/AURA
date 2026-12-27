@@ -1,12 +1,11 @@
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { resolveAudience } from "../../core/audience.js";
 import { col } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { enqueueMany } from "../../core/outbox.js";
 
 // Problem statements (plan D17). Participants can read a problem only once
-// `released` is true (Firestore rules); this job flips it at releaseAt.
+// `released` is true; this job flips it at releaseAt.
 
 /** Releases one problem: marks it released and tells its track. Safe to call twice. */
 export async function releaseProblem(eventId: string, problemId: string, actor = "system") {

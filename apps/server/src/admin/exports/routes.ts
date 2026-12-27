@@ -1,26 +1,25 @@
 import { Router } from "express";
-import type { Timestamp } from "firebase-admin/firestore";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
-import { DOC } from "@hackos/shared";
+import { DOC } from "@aura/shared";
 import { z } from "zod";
+import { db, type Query, type QueryDocumentSnapshot, type Timestamp } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
 import { csvStream, type Cell } from "../../core/csv.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { notFound } from "../../core/http.js";
 import { analytics } from "../analytics/analytics.js";
 
-// Exports (plan D27): CSV files streamed straight from Firestore, organizer only.
+// Exports (plan D27): CSV files read straight from the database, organizer only.
 // Mounted under /api/admin/events/:eventId.
 
 export const exportsRouter = Router({ mergeParams: true });
 
-type Row = FirebaseFirestore.QueryDocumentSnapshot;
+type Row = QueryDocumentSnapshot;
 
 interface Spec {
   header: string[];
-  query: (eventId: string) => FirebaseFirestore.Query;
+  query: (eventId: string) => Query;
   row: (d: Row) => Cell[];
 }
 
@@ -41,9 +40,9 @@ const SPECS: Record<string, Spec> = {
     row: (d) => [d.id, d.get("name"), d.get("college"), d.get("eligibility.result"), d.get("eligibility.reason"), d.get("eligibility.override") ?? false, d.get("mergedInto")],
   },
   checkins: {
-    header: ["checkinId", "participantId", "deviceId", "volunteerUid", "ts", "method", "deviceResult", "rejectReason", "overrideNote", "serverResult", "chain", "flagged"],
+    header: ["checkinId", "participantId", "volunteerUid", "ts", "note", "undoneAt", "undoneBy", "undoReason"],
     query: (e) => col(e, "checkins").orderBy("ts"),
-    row: (d) => [d.id, d.get("participantId"), d.get("deviceId"), d.get("volunteerUid"), d.get("ts"), d.get("method"), d.get("result"), d.get("rejectReason"), d.get("overrideNote"), d.get("serverResult"), d.get("chain"), d.get("flagged")],
+    row: (d) => [d.id, d.get("participantId"), d.get("volunteerUid"), d.get("ts"), d.get("note"), d.get("undoneAt"), d.get("undoneBy"), d.get("undoReason")],
   },
   scores: {
     header: ["judgeUid", "teamId", "round", "total", "locked", "criteria", "comment"],
@@ -121,7 +120,7 @@ exportsRouter.get("/exports/summary.pdf", requireRole("organizer"), async (req, 
   y -= 10;
   text("Numbers", 14, bold);
   const s = live.data()!;
-  text(`Registrations ${s.registrations}   Eligible ${s.eligible}   Teams ${s.teams}   Enrolled IDs ${s.enrolled}`);
+  text(`Registrations ${s.registrations}   Eligible ${s.eligible}   Teams ${s.teams}`);
   text(`Checked in ${s.checkedIn}   No-show rate ${(a.noShowRate * 100).toFixed(1)}%   Submissions ${s.submissions}`);
   text(`Messages: ${s.outbox.sent} sent, ${s.outbox.failed} failed, ${s.outbox.queued} queued   Delivery rate ${(a.messageDeliveryRate * 100).toFixed(1)}%`);
   y -= 10;

@@ -1,31 +1,30 @@
 {
-  "name": "hackos",
+  "name": "aura",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.16.1",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:dashboards": "concurrently -k -n admin,user -c cyan,magenta \"pnpm --filter @hackos/admin dev\" \"pnpm --filter @hackos/participant dev\"",
-    "emulators": "node scripts/firebase-local.mjs emulators:start --only auth,firestore --import=./firebase/emulator-data --export-on-exit",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "superadmin": "pnpm --filter @hackos/scripts superadmin",
-    "seed": "pnpm --filter @hackos/scripts seed",
-    "simulate": "pnpm --filter @hackos/scripts simulate",
-    "test:emu": "node scripts/firebase-local.mjs emulators:exec --only auth,firestore \"pnpm --filter @hackos/server test:emu\"",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+    "superadmin": "pnpm --filter @aura/scripts superadmin",
+    "seed": "pnpm --filter @aura/scripts seed",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "test:db": "pnpm --filter @aura/server test:db",
+    "load": "pnpm --filter @aura/scripts load"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.6",
-    "concurrently": "^10.0.6",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "firebase-tools": "^15.34.2",
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",

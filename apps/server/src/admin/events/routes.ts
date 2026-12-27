@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { EventBody, EventContent, EventPatchBody, DOC } from "@hackos/shared";
+import { EventBody, EventContent, EventPatchBody, DOC } from "@aura/shared";
+import { db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { requireEventAccess, requireRole, param } from "../../core/auth.js";
 import { eventRef, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict, isoToTs } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 import { parseBody } from "../../core/validate.js";
@@ -37,7 +37,7 @@ eventsRouter.post("/", requireRole(), async (req, res) => {
 
   const ref = db.collection("events").doc();
   const batch = db.batch();
-  batch.create(ref, { ...toDoc(body), rosterVersion: 1 });
+  batch.create(ref, toDoc(body));
   batch.create(db.doc(DOC.liveStats(ref.id)), stats.initial());
   await writeAudit(
     { eventId: ref.id, actor: req.user!.uid, action: "event.create", target: ref.id, after: body },

@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { FieldPath } from "firebase-admin/firestore";
 import {
   COL,
   DuplicateActionBody,
@@ -8,13 +7,13 @@ import {
   EligibilityRunBody,
   ImportBody,
   ParticipantListQuery,
-} from "@hackos/shared";
+} from "@aura/shared";
 import { z } from "zod";
+import { ID, db } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, requireRole, param } from "../../core/auth.js";
 import { decrypt, mask } from "../../core/crypto.js";
 import { col, page } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
@@ -30,12 +29,13 @@ export const registrationsRouter = Router({ mergeParams: true });
 registrationsRouter.get("/participants", requireRole("organizer", "volunteer"), async (req, res) => {
   const eventId = eventIdOf(req);
   const q = parseQuery(req, ParticipantListQuery);
-  let query = col(eventId, "participants").orderBy(FieldPath.documentId());
+  let query = col(eventId, "participants").orderBy(ID);
   if (q.status) query = query.where("status", "==", q.status);
   if (q.college) query = query.where("college", "==", q.college);
   if (q.track) query = query.where("track", "==", q.track);
   if (q.teamId) query = query.where("teamId", "==", q.teamId);
-  if (q.after) query = query.startAfter(q.after);
+  if (q.name) query = query.where("name", "contains-text", q.name);
+  if (q.after) query = query.where(ID, ">", q.after);
   const snap = await query.limit(q.limit + 1).get();
   res.json(page(snap.docs.map((d) => ({ id: d.id, ...d.data() })), q.limit));
 });
@@ -55,7 +55,7 @@ registrationsRouter.get("/participants/:uid", requireRole("organizer", "voluntee
     const plain = decrypt(enc);
     return req.user!.role === "volunteer" ? mask(plain) : plain;
   };
-  const { emailEnc, phoneEnc, emailHash: _e, phoneHash: _p, pinKey: _k, ...profile } = u.data() ?? {};
+  const { emailEnc, emailHash: _e, passwordHash: _p, pinKey: _k, ...profile } = u.data() ?? {};
 
   const audit =
     req.user!.role === "volunteer"
@@ -67,7 +67,7 @@ registrationsRouter.get("/participants/:uid", requireRole("organizer", "voluntee
   res.json({
     id: uid,
     ...p.data(),
-    profile: { ...profile, email: show(emailEnc), phone: show(phoneEnc) },
+    profile: { ...profile, email: show(emailEnc) },
     audit,
   });
 });

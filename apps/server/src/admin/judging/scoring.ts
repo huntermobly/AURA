@@ -1,15 +1,16 @@
-import { FieldValue, type DocumentData } from "firebase-admin/firestore";
-import { COL, PARTICIPANT_STATUSES, type ScoreBody } from "@hackos/shared";
+import { COL, DOC, PARTICIPANT_STATUSES, type ScoreBody } from "@aura/shared";
+import { FieldValue, db, type DocumentData } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { resolveAudience } from "../../core/audience.js";
 import { col, eventRef } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { badRequest, conflict, forbidden, notFound } from "../../core/http.js";
 import { enqueueMany } from "../../core/outbox.js";
 
 // Scoring, leaderboard and results (plan D24).
 
 export const OUTLIER_Z = 1.5;
+/** A judge is only flagged when they are also at least this many points (of 100) away from the others. */
+export const OUTLIER_GAP = 10;
 
 interface Criterion {
   id: string;
@@ -60,7 +61,7 @@ export async function saveScore(
   const rubric = await loadRubric(eventId, body.round);
   validateCriteria(rubric, body.criteria);
   const total = weightedTotal(rubric, body.criteria);
-  const ref = col(eventId, "scores").doc(`${judgeUid}_${teamId}`);
+  const ref = col(eventId, "scores").doc(DOC.score(eventId, judgeUid, teamId, body.round).split("/").pop()!);
 
   const locked = await db.runTransaction(async (tx) => {
     const prev = await tx.get(ref);
@@ -108,15 +109,28 @@ const stddev = (xs: number[]) => {
 };
 
 /**
+ * Judges whose average is far from the rest of the panel. With n judges no z can
+ * pass √(n−1), which is 1.41 for three, so a small panel gets a lower limit.
+ * With two judges there is no telling which one is off.
+ */
+export function findOutliers<T extends { average: number; z: number }>(judges: T[]): T[] {
+  if (judges.length < 3) return [];
+  const limit = Math.min(OUTLIER_Z, 0.9 * Math.sqrt(judges.length - 1));
+  return judges.filter((j) => {
+    const others = mean(judges.filter((o) => o !== j).map((o) => o.average));
+    return Math.abs(j.z) >= limit && Math.abs(j.average - others) >= OUTLIER_GAP;
+  });
+}
+/**
  * Leaderboard from locked scores: each team's average weighted total across its
  * judges, with a per-criterion breakdown. Ties share a rank (1, 2, 2, 4).
- * Judge consistency: each judge's average vs. the panel; |z| ≥ 1.5 is flagged.
+ * Judge consistency: each judge's average vs. the panel; see findOutliers.
  */
 export async function computeLeaderboard(eventId: string, round = "current") {
   const [rubric, scores, teams] = await Promise.all([
     loadRubric(eventId, round),
     col(eventId, "scores").where("round", "==", round).where("locked", "==", true).get(),
-    col(eventId, "teams").select("name").get(),
+    col(eventId, "teams").get(),
   ]);
   const teamName = new Map(teams.docs.map((t) => [t.id, t.get("name") as string]));
 
@@ -152,10 +166,10 @@ export async function computeLeaderboard(eventId: string, round = "current") {
     average: Math.round(j.average * 100) / 100,
     z: panelSd ? Math.round(((j.average - panelMean) / panelSd) * 100) / 100 : 0,
   }));
-  const outlierJudges = consistency.filter((j) => Math.abs(j.z) >= OUTLIER_Z).map(({ judgeUid, average, z }) => ({ judgeUid, average, z }));
+  const outlierJudges = findOutliers(consistency).map(({ judgeUid, average, z }) => ({ judgeUid, average, z }));
 
   const doc = { round, teams: rows, outlierJudges, consistency, computedAt: FieldValue.serverTimestamp() };
-  await col(eventId, "leaderboard").doc(round === "current" ? "current" : round).set(doc);
+  await col(eventId, "leaderboard").doc(round).set(doc);
   return { ...doc, computedAt: new Date() };
 }
 
@@ -166,13 +180,13 @@ export async function publishResults(eventId: string, actor: string) {
 
   const uids = await resolveAudience(eventId, { type: "all", ids: [] });
   const resultsIdx = PARTICIPANT_STATUSES.indexOf("results");
-  const parts = uids.length ? await db.getAll(...uids.map((u) => col(eventId, "participants").doc(u)), { fieldMask: ["status", "checkedInAt"] }) : [];
-  const writer = db.bulkWriter();
+  const parts = uids.length ? await db.getAll(...uids.map((u) => col(eventId, "participants").doc(u))) : [];
+  const writer = db.batch();
   for (const p of parts) {
     const idx = PARTICIPANT_STATUSES.indexOf(p.get("status"));
     if (p.get("checkedInAt") && idx >= 0 && idx < resultsIdx) writer.update(p.ref, { status: "results" });
   }
-  await writer.close();
+  await writer.commit();
   const queued = await enqueueMany(
     uids.map((uid) => ({ channel: "app" as const, uid, template: "results_published", dedupeKey: `results_${eventId}`, eventId })),
   );

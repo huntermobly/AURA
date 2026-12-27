@@ -1,22 +1,23 @@
-import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
-import { COL } from "@hackos/shared";
+import { COL } from "@aura/shared";
+import { FieldValue, Timestamp, db, type DocumentSnapshot } from "../../core/db.js";
 import { writeAudit } from "../../core/audit.js";
 import { col, getEvent } from "../../core/events.js";
-import { db } from "../../core/firebase.js";
 import { conflict, forbidden, notFound } from "../../core/http.js";
 import { enqueue } from "../../core/outbox.js";
+import { formatWhen } from "../../core/time.js";
 import { addMemberTx, removeMemberTx } from "../teams/membership.js";
 
 // Replacement engine (plan D11). When someone withdraws, the best-fitting solo
 // participant who opted in is invited; if they decline or the invitation
 // expires, the next one is; when the list runs out, the top of the waitlist is
-// offered the seat. The candidate accepts (participant app, Phase 2), then an
-// organizer approves and they join the team. Every step is audited.
+// offered the seat. The candidate accepts in the student app, then an organizer
+// approves and they join the team. Every step is audited.
 
 export const INVITE_TTL_MS = 120 * 60_000;
 
 const repRef = (eventId: string, id: string) => col(eventId, "replacements").doc(id);
 
+const teamName = async (eventId: string, teamId: string) => ((await col(eventId, "teams").doc(teamId).get()).get("name") as string | undefined) ?? "a team";
 export interface Candidate {
   uid: string;
   score: number;
@@ -45,7 +46,6 @@ export async function rank(eventId: string, teamId: string, candidates: Document
   const memberUids = (team.get("memberUids") as string[]) ?? [];
   const users = await db.getAll(
     ...[...memberUids, ...candidates.map((c) => c.id)].map((u) => db.collection(COL.users).doc(u)),
-    { fieldMask: ["skills"] },
   );
   const skillsOf = new Map(users.map((u) => [u.id, ((u.get("skills") as string[]) ?? []).map((s) => s.toLowerCase())]));
   const teamSkills = new Set(memberUids.flatMap((u) => skillsOf.get(u) ?? []));
@@ -56,7 +56,8 @@ export async function rank(eventId: string, teamId: string, candidates: Document
       const skills = declared?.length ? declared : (skillsOf.get(c.id) ?? []);
       const complementary = skills.filter((s) => !teamSkills.has(s)).length;
       const trackMatch = team.get("track") && c.get("track") === team.get("track") ? 2 : 0;
-      const available = c.get("openToReplacement.availability") ? 1 : 0;
+      const availability = String(c.get("openToReplacement.availability") ?? "");
+      const available = /full/i.test(availability) ? 2 : availability ? 1 : 0;
       return { uid: c.id, score: complementary * 3 + trackMatch + available, at: c.get("registeredAt")?.toMillis() ?? 0 };
     })
     .sort((a, b) => b.score - a.score || a.at - b.at)
@@ -100,7 +101,7 @@ export async function inviteNext(eventId: string, replacementId: string) {
     const snaps = remaining.length
       ? await tx.getAll(...remaining.map((u) => col(eventId, "participants").doc(u)))
       : [];
-    const next = snaps.find((p) => p.exists && !p.get("teamId") && !p.get("withdrawnAt"));
+    const next = snaps.find((p) => p.exists && !p.get("teamId") && !p.get("withdrawnAt") && p.get("status") !== "rejected");
     if (next) {
       tx.update(r.ref, { status: "invited", currentCandidate: next.id, inviteExpiresAt: expiresAt });
       return { kind: "invited" as const, uid: next.id, teamId: r.get("teamId") as string, expiresAt };
@@ -130,7 +131,7 @@ export async function inviteNext(eventId: string, replacementId: string) {
       channel: "app",
       uid: outcome.uid,
       template: outcome.kind === "invited" ? "replacement_invite" : "waitlist_offer",
-      vars: { teamId: outcome.teamId, expiresAt: outcome.expiresAt.toDate().toISOString() },
+      vars: { team: await teamName(eventId, outcome.teamId), expiresAt: formatWhen(outcome.expiresAt) },
       dedupeKey: `replacement_${replacementId}`,
       eventId,
     });
@@ -164,7 +165,7 @@ export async function passCurrent(eventId: string, replacementId: string, why: "
   return inviteNext(eventId, replacementId);
 }
 
-/** Candidate accepts (wired to the participant app by Manthan in Phase 2). */
+/** The candidate accepts in the student app. */
 export async function accept(eventId: string, replacementId: string, uid: string) {
   const teamId = await db.runTransaction(async (tx) => {
     const r = await tx.get(repRef(eventId, replacementId));
@@ -177,15 +178,17 @@ export async function accept(eventId: string, replacementId: string, uid: string
     tx.update(r.ref, { status: "accepted", acceptedUid: uid });
     return r.get("teamId") as string;
   });
-  const team = await col(eventId, "teams").doc(teamId).get();
-  await enqueue({
-    channel: "app",
-    uid: team.get("leaderUid"),
-    template: "replacement_accepted",
-    vars: { teamId },
-    dedupeKey: `replacement_accepted_${replacementId}`,
-    eventId,
-  });
+  const [team, person] = await db.getAll(col(eventId, "teams").doc(teamId), col(eventId, "participants").doc(uid));
+  if (team!.get("leaderUid")) {
+    await enqueue({
+      channel: "app",
+      uid: team!.get("leaderUid"),
+      template: "replacement_accepted",
+      vars: { name: person!.get("name") ?? "A replacement" },
+      dedupeKey: `replacement_accepted_${replacementId}`,
+      eventId,
+    });
+  }
   await writeAudit({ eventId, actor: uid, action: "replacement.accept", target: replacementId });
 }
 
@@ -211,7 +214,7 @@ export async function approve(eventId: string, replacementId: string, actor: str
     channel: "app",
     uid,
     template: "replacement_approved",
-    vars: { teamId },
+    vars: { team: await teamName(eventId, teamId) },
     dedupeKey: `replacement_approved_${replacementId}`,
     eventId,
   });

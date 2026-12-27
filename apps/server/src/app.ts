@@ -1,13 +1,14 @@
 import cors from "cors";
 import express, { Router } from "express";
 import helmet from "helmet";
+import { db } from "./core/db.js";
 import { allotmentRouter } from "./admin/allotment/routes.js";
 import { analyticsRouter } from "./admin/analytics/routes.js";
 import { announcementsRouter } from "./admin/announcements/routes.js";
 import { auditRouter } from "./admin/audit/routes.js";
 import { certificatesRouter, publicCertificatesRouter } from "./admin/certificates/routes.js";
 import { checkinsRouter } from "./admin/checkins/routes.js";
-import { digitalIdRouter } from "./admin/digital-id/routes.js";
+
 import { eventsRouter } from "./admin/events/routes.js";
 import { exportsRouter } from "./admin/exports/routes.js";
 import { judgingRouter } from "./admin/judging/routes.js";
@@ -23,17 +24,17 @@ import { staffRouter, volunteerLoginRouter } from "./admin/staff/routes.js";
 import { statsRouter } from "./admin/stats/routes.js";
 import { submissionsRouter } from "./admin/submissions/routes.js";
 import { teamsRouter } from "./admin/teams/routes.js";
+import { authRouter } from "./auth/routes.js";
 import { requireAuth, requireEventAccess } from "./core/auth.js";
 import { config } from "./core/config.js";
-import { db } from "./core/firebase.js";
-import { errorHandler, jsonReplacer, requestLogger } from "./core/http.js";
+import { errorHandler, requestLogger } from "./core/http.js";
 import { apiLimiter } from "./core/rateLimit.js";
 import { serveUploads } from "./core/uploads.js";
 import { participantPublicRouter, participantRouter } from "./participant/routes.js";
 
 export function createApp() {
   const app = express();
-  app.set("json replacer", jsonReplacer);
+
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: "2mb" }));
@@ -42,15 +43,10 @@ export function createApp() {
   app.use("/api", apiLimiter);
 
   // ---------- public ----------
-  app.get("/api/public/health", async (_req, res) => {
-    let firestore = "ok";
-    try {
-      await db.collection("_health").limit(1).get();
-    } catch {
-      firestore = "unreachable";
-    }
-    res.json({ status: "ok", firestore });
+  app.get("/api/public/health", (_req, res) => {
+    res.json({ status: "ok", database: db.isOpen() ? "ok" : "unreachable" });
   });
+  app.use("/api/auth", authRouter);
   app.use("/api/public/certificates", publicCertificatesRouter);
 
   // ---------- participant ----------
@@ -72,7 +68,7 @@ export function createApp() {
     teamsRouter,
     replacementRouter,
     allotmentRouter,
-    digitalIdRouter,
+
     checkinsRouter,
     statsRouter,
     scheduleRouter,
