@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
 // The app's data is saved on this phone, so it opens and shows the last known
-// state (ID card, room, schedule, team) with no internet. Cleared on sign-out.
+// state (ID card, room, schedule, team) when the server is stopped. Cleared on sign-out.
 
 const WEEK = 7 * 24 * 3_600_000
 export const CACHE_KEY = 'aura-cache'
@@ -13,8 +13,8 @@ export const queryClient = new QueryClient({
       staleTime: 15_000,
       gcTime: WEEK,
       refetchOnWindowFocus: true,
-      // Show saved data and don't wait for the network when offline.
-      networkMode: 'offlineFirst',
+      // Everything is on this computer, so never wait for Wi-Fi.
+      networkMode: 'always',
     },
     mutations: { networkMode: 'always' },
   },

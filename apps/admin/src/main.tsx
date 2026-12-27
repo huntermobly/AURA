@@ -9,9 +9,12 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
+      // Everything is on this computer, so never wait for Wi-Fi.
+      networkMode: "always",
       retry: (count, error) => count < 2 && !(error as { status?: number }).status?.toString().startsWith("4"),
       refetchOnWindowFocus: false,
     },
+    mutations: { networkMode: "always" },
   },
 });
 

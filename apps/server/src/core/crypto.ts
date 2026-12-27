@@ -1,12 +1,12 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
-import { env } from "./env.js";
+import { localKeys } from "./localKeys.js";
 
 // Phone numbers and emails are stored encrypted (AES-256-GCM) next to a keyed
 // hash used for lookups and duplicate checks (plan D3).
 
 function encKey(): Buffer {
-  const key = Buffer.from(env.dataEncKey, "base64");
-  if (key.length !== 32) throw new Error("DATA_ENC_KEY must be 32 bytes, base64");
+  const key = Buffer.from(localKeys().dataEncKey, "base64");
+  if (key.length !== 32) throw new Error("The data encryption key must be 32 bytes");
   return key;
 }
 
@@ -38,7 +38,7 @@ export function normalizePhone(phone: string): string {
 
 /** Keyed SHA-256 for lookups. Same input always gives the same hash. */
 export function lookupHash(value: string): string {
-  return createHmac("sha256", env.hashKey).update(value).digest("hex");
+  return createHmac("sha256", localKeys().hashKey).update(value).digest("hex");
 }
 
 export const hashEmail = (email: string) => lookupHash(normalizeEmail(email));

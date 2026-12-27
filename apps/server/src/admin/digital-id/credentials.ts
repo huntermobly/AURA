@@ -3,11 +3,12 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { PARTICIPANT_STATUSES } from "@hackos/shared";
 import { b64u, backupCodeHash, type CredentialPayload } from "@hackos/shared/crypto";
 import { writeAudit } from "../../core/audit.js";
+import { config } from "../../core/config.js";
 import { randomToken, sha256Hex } from "../../core/crypto.js";
-import { env } from "../../core/env.js";
 import { col, eventRef, getEvent } from "../../core/events.js";
 import { db } from "../../core/firebase.js";
 import { badRequest, conflict, HttpError, notFound } from "../../core/http.js";
+import { localKeys } from "../../core/localKeys.js";
 import { enqueueMany, type EnqueueInput } from "../../core/outbox.js";
 import { signCredential } from "../../core/signing.js";
 import { stats } from "../../core/stats.js";
@@ -76,11 +77,11 @@ export async function completeEnrollment(eventId: string, uid: string, devicePub
     }
     tx.update(p.ref, update);
     bumpRosterTx(tx, eventSnap, [uid]);
-    return signCredential(env.organizerPrivatePem, payload);
+    return signCredential(localKeys().organizerPrivatePem, payload);
   });
 
   stats.recomputeSoon(eventId);
-  return { credential, backupCode, organizerPubKey: env.organizerPublicKey };
+  return { credential, backupCode, organizerPubKey: localKeys().organizerPublicKey };
 }
 
 /** POST /api/p/enroll (Manthan wires the route in Phase 2): single-use, 48-hour token. */
@@ -154,10 +155,10 @@ export async function sendEnrollmentLinks(eventId: string, actor: string, uids?:
       { merge: true },
     );
     messages.push({
-      channel: "whatsapp",
+      channel: "app",
       uid,
       template: "enrollment_link",
-      vars: { link: `${env.participantAppUrl}/id?e=${eventId}&token=${token}` },
+      vars: { link: `${config.participantAppUrl}/id?e=${eventId}&token=${token}` },
       dedupeKey: `enroll_${hash.slice(0, 16)}`,
       eventId,
     });

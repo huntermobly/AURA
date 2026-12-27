@@ -1,33 +1,22 @@
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectAuthEmulator, indexedDBLocalPersistence, initializeAuth } from "firebase/auth";
 import {
   connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
 } from "firebase/firestore";
+import { FIREBASE_WEB_CONFIG, LOCAL } from "@hackos/shared/local";
 
-const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS !== "false";
+// The local login and database (Firebase emulators on this computer).
+export const app = initializeApp(FIREBASE_WEB_CONFIG);
 
-export const app = initializeApp({
-  // Firebase's client SDK requires a non-empty API key even when connected to
-  // the local Auth emulator. Production still uses the configured Vite values.
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || (useEmulators ? "demo-key" : ""),
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || (useEmulators ? "localhost" : ""),
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || (useEmulators ? "brogramming-ae10d" : ""),
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
-});
+// initializeAuth without a popup resolver: getAuth() would load Google's sign-in scripts.
+export const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
+connectAuthEmulator(auth, `http://${LOCAL.authEmulator.host}:${LOCAL.authEmulator.port}`, { disableWarnings: true });
 
-export const auth = getAuth(app);
-// Offline persistence: reads come from the local cache and writes queue until online.
+// Offline persistence: reads come from the local cache and writes queue until the server answers.
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
-
-if (useEmulators) {
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-  connectFirestoreEmulator(db, "127.0.0.1", 8080);
-}
+connectFirestoreEmulator(db, LOCAL.firestoreEmulator.host, LOCAL.firestoreEmulator.port);

@@ -4,7 +4,6 @@ import { z } from "zod";
 import { auth, db } from "../core/firebase.js";
 import { encrypt, hashEmail, hashPhone, normalizePhone, sha256Hex } from "../core/crypto.js";
 import { HttpError } from "../core/http.js";
-import { enqueue } from "../core/outbox.js";
 
 export const OTP_TTL_MS = 5 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
@@ -19,6 +18,10 @@ export function otpMatches(expected: string, actual: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/**
+ * Makes a sign-in code. Everything runs on this computer, so the code comes back
+ * to the login page, which shows it on screen.
+ */
 export async function requestOtp(phone: string, eventId: string) {
   const normalized = normalizePhone(phone);
   const phoneHash = hashPhone(normalized);
@@ -27,20 +30,12 @@ export async function requestOtp(phone: string, eventId: string) {
   const uid = existing.get("uid") as string | undefined;
   const targetUid = uid ?? `pending_${phoneHash.slice(0, 24)}`;
   const phoneEnc = encrypt(normalized);
-  await Promise.all([
-    otpRef(phoneHash).set({
-      phoneHash, phoneEnc, eventId, uid: targetUid,
-      digest: otpDigest(phoneHash, code), attempts: 0,
-      expiresAt: Timestamp.fromMillis(Date.now() + OTP_TTL_MS), createdAt: FieldValue.serverTimestamp(),
-    }),
-    // The outbox addresses recipients by uid. A short-lived pending profile lets
-    // first-time users receive their OTP before Firebase Auth has issued a uid.
-    uid ? Promise.resolve() : db.collection("users").doc(targetUid).set({ phoneHash, phoneEnc, eventId, role: "pending", expiresAt: Timestamp.fromMillis(Date.now() + OTP_TTL_MS) }),
-  ]);
-  // DEV_OTP is deliberately emulator-only; production always sends via outbox.
-  if (process.env.DEV_OTP === "true" && process.env.FIRESTORE_EMULATOR_HOST) return { sent: true, devCode: code };
-  await enqueue({ channel: "whatsapp", uid: targetUid, template: "otp", vars: { code }, dedupeKey: `otp_${phoneHash}_${Date.now()}`, eventId });
-  return { sent: true };
+  await otpRef(phoneHash).set({
+    phoneHash, phoneEnc, eventId, uid: targetUid,
+    digest: otpDigest(phoneHash, code), attempts: 0,
+    expiresAt: Timestamp.fromMillis(Date.now() + OTP_TTL_MS), createdAt: FieldValue.serverTimestamp(),
+  });
+  return { code };
 }
 
 export async function verifyOtp(phone: string, eventId: string, code: string) {
@@ -71,7 +66,6 @@ export async function verifyOtp(phone: string, eventId: string, code: string) {
     db.collection("users").doc(uid).set({ role: "participant", eventId, phoneHash, phoneEnc: encrypt(normalized), createdAt: FieldValue.serverTimestamp() }, { merge: true }),
     db.collection("uniqueKeys").doc(`phone_${phoneHash}`).set({ uid, createdAt: FieldValue.serverTimestamp() }, { merge: true }),
     ref.delete(),
-    challenge.get("uid") !== uid ? db.collection("users").doc(challenge.get("uid")).delete() : Promise.resolve(),
   ]);
   return { token: await auth.createCustomToken(uid, { role: "participant", eventId }), uid };
 }

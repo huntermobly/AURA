@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Mail, MessageCircle, Phone, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Mail, Phone, ShieldCheck } from 'lucide-react'
 import { AuthLayout } from '../../components/layout/AuthLayout'
 import { Field, Input, Segmented } from '../../components/ui/Form'
 import { InfoNote } from '../../components/ui/Preview'
@@ -9,7 +9,10 @@ import { errorText } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { tr } from '../../i18n/strings'
 
-/** /login and /signup: WhatsApp OTP first, email link as the fallback (plan S2, M5). */
+/**
+ * /login and /signup: a phone code first, email link as the fallback (plan S2, M5).
+ * Nothing leaves this computer, so the next screen shows the code or the link.
+ */
 export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' }) {
   const navigate = useNavigate()
   const [method, setMethod] = useState<'phone' | 'email'>('phone')
@@ -20,12 +23,11 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
   const signup = mode === 'signup'
   const sendCode = async () => {
     const digits = phone.replace(/\D/g, '')
-    if (digits.length < 10) return toast(tr("Enter your 10-digit WhatsApp number"), { kind: 'error' })
+    if (digits.length < 10) return toast(tr("Enter your 10-digit phone number"), { kind: 'error' })
     setBusy(true)
     try {
-      const r = await session.requestOtp(digits)
-      if (r.devCode) toast(`${tr("Dev code:")} ${r.devCode}`, { description: tr("Local emulators only (DEV_OTP=true)"), kind: 'info', duration: 15000 })
-      navigate('/verify', { state: { devCode: r.devCode } })
+      const { code } = await session.requestOtp(digits)
+      navigate('/verify', { state: { code } })
     } catch (e) {
       toast(errorText(e), { kind: 'error' })
     } finally {
@@ -36,8 +38,8 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
     if (!/^\S+@\S+\.\S+$/.test(email)) return toast(tr("Enter a valid email"), { kind: 'error' })
     setBusy(true)
     try {
-      await session.sendEmailLink(email.trim())
-      navigate('/email-sent')
+      const link = await session.sendEmailLink(email.trim())
+      navigate('/email-sent', { state: { link } })
     } catch (e) {
       toast(errorText(e), { kind: 'error' })
     } finally {
@@ -49,24 +51,24 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
       <h1 className="text-[30px] font-extrabold tracking-tight text-ink">{signup ? tr("Create your account") : tr("Welcome back")}</h1>
       <p className="mt-1.5 text-[15px] text-muted">{signup ? tr("Register for the hackathon in two minutes.") : tr("Sign in to continue your hackathon journey.")}</p>
 
-      <div className="mt-7"><Segmented value={method} onChange={setMethod} options={[{ id: 'phone', label: <span className="flex items-center gap-1.5"><MessageCircle size={15} /> WhatsApp</span> }, { id: 'email', label: <span className="flex items-center gap-1.5"><Mail size={15} /> {tr("Email link")}</span> }]} /></div>
+      <div className="mt-7"><Segmented value={method} onChange={setMethod} options={[{ id: 'phone', label: <span className="flex items-center gap-1.5"><Phone size={15} /> {tr("Phone")}</span> }, { id: 'email', label: <span className="flex items-center gap-1.5"><Mail size={15} /> {tr("Email link")}</span> }]} /></div>
 
       {method === 'phone' ? (
         <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); void sendCode() }}>
-          <Field label={tr("WhatsApp number")} hint={tr("We send a 6-digit code on WhatsApp. SMS is not used.")}>
+          <Field label={tr("Phone number")} hint={tr("The next screen shows your 6-digit code. No SMS is sent.")}>
             <div className="flex gap-2">
               <select className="input w-[92px] shrink-0" defaultValue="+91" aria-label={tr("Country code")}><option>+91</option></select>
               <Input icon={<Phone size={16} />} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
             </div>
           </Field>
-          <button type="submit" disabled={busy} className="btn-primary w-full py-3">{tr("Send code on WhatsApp")} <ArrowRight size={16} /></button>
+          <button type="submit" disabled={busy} className="btn-primary w-full py-3">{tr("Get my code")} <ArrowRight size={16} /></button>
         </form>
       ) : (
         <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); void sendLink() }}>
-          <Field label={tr("Email")} hint={tr("We email you a one-time sign-in link. Use this if WhatsApp isn’t working.")}>
+          <Field label={tr("Email")} hint={tr("The next screen shows a one-time sign-in link. No email is sent.")}>
             <Input icon={<Mail size={16} />} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu" />
           </Field>
-          <button type="submit" disabled={busy} className="btn-primary w-full py-3">{tr("Email me a sign-in link")} <ArrowRight size={16} /></button>
+          <button type="submit" disabled={busy} className="btn-primary w-full py-3">{tr("Get a sign-in link")} <ArrowRight size={16} /></button>
         </form>
       )}
 

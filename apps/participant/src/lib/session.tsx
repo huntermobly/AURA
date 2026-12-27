@@ -1,16 +1,26 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isSignInWithEmailLink, onAuthStateChanged, sendSignInLinkToEmail, signInWithCustomToken, signInWithEmailLink, signOut as fbSignOut, type User } from 'firebase/auth'
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query'
+import { LOCAL } from '@hackos/shared/local'
 import { auth } from '../firebase'
 import { api } from './api'
 import { clearSavedData } from './persist'
 import { tr } from '../i18n/strings'
 
 // Who is signed in, which event, and their profile. The event is looked up by
-// code before login (VITE_EVENT_CODE, default HACK26) because the WhatsApp
-// code is per event.
+// its code before login because the sign-in code is per event.
 
-export const EVENT_CODE = (import.meta.env.VITE_EVENT_CODE as string | undefined) ?? 'HACK26'
+export const EVENT_CODE = LOCAL.eventCode
+
+/** The newest sign-in link the local login service made for this address. No email is sent. */
+async function localSignInLink(email: string): Promise<string> {
+  const { host, port } = LOCAL.authEmulator
+  const res = await fetch(`http://${host}:${port}/emulator/v1/projects/${LOCAL.projectId}/oobCodes`)
+  const { oobCodes = [] } = (await res.json()) as { oobCodes?: { email: string; requestType: string; oobLink: string }[] }
+  const link = oobCodes.filter((c) => c.email.toLowerCase() === email.toLowerCase() && c.requestType === 'EMAIL_SIGNIN').at(-1)?.oobLink
+  if (!link) throw new Error('No sign-in link was made. Try again.')
+  return link
+}
 
 export interface PublicEvent {
   id: string
@@ -61,9 +71,11 @@ interface Session {
   registered: boolean
   phone: string
   email: string
-  requestOtp: (phone: string) => Promise<{ devCode?: string }>
+  /** Returns the sign-in code, which the app shows on screen. */
+  requestOtp: (phone: string) => Promise<{ code: string }>
   verifyOtp: (code: string) => Promise<void>
-  sendEmailLink: (email: string) => Promise<void>
+  /** Returns the sign-in link, which the app shows on screen. */
+  sendEmailLink: (email: string) => Promise<string>
   signOut: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -71,7 +83,7 @@ interface Session {
 const Ctx = createContext<Session | null>(null)
 const EMAIL_KEY = 'aura-email-for-signin'
 const PHONE_KEY = 'aura-phone'
-// Last known role, so a signed-in participant gets in offline when the token can't refresh.
+// Last known role, so a signed-in participant gets in when the token can't refresh.
 const ROLE_KEY = 'aura-role'
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -95,7 +107,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             r = ((await u.getIdTokenResult()).claims.role as string | undefined) ?? null
             if (r) localStorage.setItem(ROLE_KEY, r)
           } catch {
-            // Offline with an expired token: use the role from the last sign-in.
+            // Server stopped and the token expired: use the role from the last sign-in.
             r = localStorage.getItem(ROLE_KEY)
           }
         }
@@ -122,10 +134,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const requestOtp = useCallback(
     async (p: string) => {
-      if (!eventQ.data) throw new Error(tr("Event not found. Check VITE_EVENT_CODE."))
+      if (!eventQ.data) throw new Error(tr("Event not found. Run pnpm seed first."))
       setPhone(p)
       localStorage.setItem(PHONE_KEY, p)
-      return api<{ sent: boolean; devCode?: string }>('/auth/otp/request', { body: { phone: p, eventId: eventQ.data.id } })
+      return api<{ code: string }>('/auth/otp/request', { body: { phone: p, eventId: eventQ.data.id } })
     },
     [eventQ.data],
   )
@@ -144,6 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setEmail(e)
     localStorage.setItem(EMAIL_KEY, e)
     await sendSignInLinkToEmail(auth, e, { url: `${location.origin}/`, handleCodeInApp: true })
+    return localSignInLink(e)
   }, [])
 
   const signOut = useCallback(async () => {
@@ -160,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Session>(
     () => ({
       user,
-      // Saved data shows immediately; only wait for the network when nothing is saved.
+      // Saved data shows immediately; only wait for the server when nothing is saved.
       loading: restoring || !authReady || (!eventQ.data && eventQ.isLoading) || (Boolean(user) && role === 'participant' && !me && meQ.isLoading),
       event: eventQ.data,
       me,

@@ -9,33 +9,19 @@ import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { errorMessage } from "../lib/hooks";
 import { fmtTime, initials } from "../lib/format";
+import { serverAnswers, useOnline } from "../lib/online";
 import { getMeta, metaKey, requestPersistence, sdb } from "./db";
 import { appendLog, confirmSynced, exportLog, loadRoster, syncRoster } from "./store";
 import { REJECT_TEXT, verifyResponse, type PendingChallenge, type RosterEntry, type Verdict } from "./verify";
 
 // Offline volunteer check-in scanner (plan A13, Samrat's guide). Works with no
-// network once the app and roster are loaded: verification uses only the
+// server once the app and roster are loaded: verification uses only the
 // cached roster and the organizer's public key, and check-ins queue in
-// Firestore's offline cache until the internet returns.
+// Firestore's offline cache until the local server answers again.
 
 const CHALLENGE_ROTATE_MS = 20_000;
 const EMPTY_ROSTER = new Map<string, RosterEntry>();
 type Screen = "home" | "checkin" | "manual" | "log";
-
-function useOnline() {
-  const [online, setOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    addEventListener("online", on);
-    addEventListener("offline", off);
-    return () => {
-      removeEventListener("online", on);
-      removeEventListener("offline", off);
-    };
-  }, []);
-  return online;
-}
 
 /** Stable per-phone device ID (the volunteer-login response suggests one). */
 function deviceIdFor(eventId: string) {
@@ -80,7 +66,7 @@ function Scanner({ eventId }: { eventId: string }) {
   const checkedIn = [...roster.values()].filter((r) => r.checkedInAt).length;
 
   const sync = useCallback(async () => {
-    if (!navigator.onLine) return;
+    if (!(await serverAnswers())) return;
     setSyncing(true);
     try {
       const r = await syncRoster(eventId);
@@ -97,7 +83,7 @@ function Scanner({ eventId }: { eventId: string }) {
     void requestPersistence();
   }, []);
 
-  // Sync when the internet comes back, and every 30 seconds while online.
+  // Sync when the local server comes back, and every 30 seconds while it runs.
   useEffect(() => {
     if (!online) return;
     const first = setTimeout(() => void sync(), 0);

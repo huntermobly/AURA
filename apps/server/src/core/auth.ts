@@ -1,8 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { Claims, type Role } from "@hackos/shared";
-import { getAppCheck } from "firebase-admin/app-check";
-import { env } from "./env.js";
-import { app, auth } from "./firebase.js";
+import { auth } from "./firebase.js";
 import { forbidden, HttpError } from "./http.js";
 
 export interface AuthContext {
@@ -60,19 +58,6 @@ export const requireEventAccess: RequestHandler = (req, _res, next) => {
   if (!user) throw new HttpError(401, "UNAUTHENTICATED", "Not signed in");
   if (user.role !== "superadmin" && user.eventId !== eventId) {
     throw forbidden("This account belongs to a different event");
-  }
-  next();
-};
-
-/** Checks the App Check token when APP_CHECK_ENFORCE=true (production only). */
-export const appCheck: RequestHandler = async (req, _res, next) => {
-  if (!env.appCheckEnforced) return next();
-  const token = req.header("X-Firebase-AppCheck");
-  if (!token) throw new HttpError(401, "APP_CHECK", "Missing App Check token");
-  try {
-    await getAppCheck(app).verifyToken(token);
-  } catch {
-    throw new HttpError(401, "APP_CHECK", "Invalid App Check token");
   }
   next();
 };

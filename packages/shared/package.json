@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./local": "./src/local.ts",
     "./crypto": "./src/crypto/index.ts"
   },
   "scripts": {

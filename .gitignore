@@ -5,12 +5,8 @@ node_modules/
 dist/
 build/
 
-# Environment variables / secrets
-.env
-.env.local
-.env.*.local
-.env.development
-.env.production
+# This computer's own keys and uploaded files, made by the server
+apps/server/data/
 
 # Firebase
 .firebase/
@@ -19,9 +15,6 @@ firestore-debug.log*
 database-debug.log*
 ui-debug.log*
 pubsub-debug.log*
-.runtimeconfig.json
-serviceAccountKey.json
-*-firebase-adminsdk-*.json
 
 # Logs
 *.log

@@ -23,21 +23,22 @@ import { staffRouter, volunteerLoginRouter } from "./admin/staff/routes.js";
 import { statsRouter } from "./admin/stats/routes.js";
 import { submissionsRouter } from "./admin/submissions/routes.js";
 import { teamsRouter } from "./admin/teams/routes.js";
-import { appCheck, requireAuth, requireEventAccess } from "./core/auth.js";
-import { env } from "./core/env.js";
+import { requireAuth, requireEventAccess } from "./core/auth.js";
+import { config } from "./core/config.js";
 import { db } from "./core/firebase.js";
 import { errorHandler, jsonReplacer, requestLogger } from "./core/http.js";
 import { apiLimiter } from "./core/rateLimit.js";
+import { serveUploads } from "./core/uploads.js";
 import { participantPublicRouter, participantRouter } from "./participant/routes.js";
 
 export function createApp() {
   const app = express();
   app.set("json replacer", jsonReplacer);
-  app.set("trust proxy", 1); // behind nginx/Caddy on the VPS
   app.use(helmet());
-  app.use(cors({ origin: env.corsOrigins, credentials: true }));
+  app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: "2mb" }));
-  if (!env.isTest) app.use(requestLogger);
+  if (!config.isTest) app.use(requestLogger);
+  app.use("/uploads", serveUploads);
   app.use("/api", apiLimiter);
 
   // ---------- public ----------
@@ -48,17 +49,16 @@ export function createApp() {
     } catch {
       firestore = "unreachable";
     }
-    res.json({ status: "ok", firestore, emulators: env.usingEmulators });
+    res.json({ status: "ok", firestore });
   });
   app.use("/api/public/certificates", publicCertificatesRouter);
 
   // ---------- participant ----------
-  app.use("/api/p", appCheck, participantPublicRouter);
-  app.use("/api/p", appCheck, requireAuth, participantRouter);
+  app.use("/api/p", participantPublicRouter);
+  app.use("/api/p", requireAuth, participantRouter);
 
   // ---------- admin ----------
   const admin = Router();
-  admin.use(appCheck);
   admin.use("/auth", volunteerLoginRouter);
   admin.use(requireAuth);
   admin.use("/staff", staffRouter);

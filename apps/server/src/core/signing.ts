@@ -4,7 +4,7 @@ import { canonical, type CredentialPayload, type SignedCredential } from "@hacko
 // Server half of the crypto contract (plan 4.5). Signatures must be raw 64-byte
 // P1363 (r||s), which is what WebCrypto verifies; Node's default is DER.
 
-/** Generates the organizer keypair. Run once (scripts/gen-organizer-keys.ts) and keep the private PEM in .env. */
+/** Generates the organizer keypair (localKeys.ts does this once, on first start). */
 export function generateOrganizerKeys() {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   return {

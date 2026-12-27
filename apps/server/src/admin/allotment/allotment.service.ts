@@ -8,7 +8,7 @@ import { bumpRoster, bumpRosterTx } from "../digital-id/roster.js";
 
 // Room allotment (plan D12).
 
-export const REBALANCE_GRACE_MS = Number(process.env.REBALANCE_GRACE_MINUTES ?? 30) * 60_000;
+export const REBALANCE_GRACE_MS = 30 * 60_000;
 
 interface RoomState {
   id: string;

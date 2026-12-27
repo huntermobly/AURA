@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { env } from "./env.js";
+import { localKeys } from "./localKeys.js";
 import { HttpError } from "./http.js";
 
 // Food pass (plan D21, M15): a short-lived signed token the participant app
@@ -8,7 +8,7 @@ import { HttpError } from "./http.js";
 
 export const FOOD_PASS_TTL_MS = 15 * 60_000;
 
-const key = () => createHmac("sha256", env.hashKey).update("food-pass-v1").digest();
+const key = () => createHmac("sha256", localKeys().hashKey).update("food-pass-v1").digest();
 const sign = (payload: string) => createHmac("sha256", key()).update(payload).digest("base64url");
 
 /** Manthan's participant app endpoint calls this to show the QR. */

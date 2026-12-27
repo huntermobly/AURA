@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Copy, Crown, DoorOpen, Hourglass, KeyRound, Link2, Lock, LogOut, Plus, Sparkles, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
+import { FolderGit2 } from 'lucide-react'
 import { Avatar, GithubIcon } from '../components/ui/Misc'
 import { Pill, StatusPill } from '../components/ui/Badge'
 import { IconTile } from '../components/ui/IconTile'
@@ -37,7 +38,7 @@ function Suggestions({ team }: { team: TeamView['team'] }) {
   const invite = (uid: string) => {
     if (!team) return toast(tr("Create a team first, then invite people"), { kind: 'info' })
     if (!leader) return toast(tr("Only the team leader can invite"), { kind: 'info' })
-    void run('POST', `/teams/${team.id}/invitations`, { toUid: uid }, tr("Invitation sent on WhatsApp"))
+    void run('POST', `/teams/${team.id}/invitations`, { toUid: uid }, tr("Invitation sent"))
   }
   return (
     <Card className="p-6">
@@ -119,7 +120,7 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between px-6 pt-6"><h3 className="text-[17px] font-bold text-ink">{tr("Members")}</h3>{!locked && <button className="btn-secondary px-4 py-2 text-xs" onClick={() => void copy(`${location.origin}/team?code=${team.inviteCode}`, 'Invite link copied', 'Share it on WhatsApp with your teammate.')}><Link2 size={14} /> {tr("Share invite link")}</button>}</div>
+          <div className="flex items-center justify-between px-6 pt-6"><h3 className="text-[17px] font-bold text-ink">{tr("Members")}</h3>{!locked && <button className="btn-secondary px-4 py-2 text-xs" onClick={() => void copy(`${location.origin}/team?code=${team.inviteCode}`, 'Invite link copied', 'Share it with your teammate.')}><Link2 size={14} /> {tr("Share invite link")}</button>}</div>
           <ul className="mt-3 divide-y divide-line">
             {team.members.map((m) => (
               <li key={m.uid} className="flex flex-wrap items-center gap-3 px-6 py-4 sm:flex-nowrap">
@@ -159,8 +160,8 @@ function MyTeam({ view, event }: { view: TeamView; event?: EventInfo }) {
           {newReq && <ChangeRequest teamId={team.id} onDone={() => setNewReq(false)} />}
         </Card>
         <Card className="p-6">
-          <CardHeader title={tr("Team repository")} subtitle={tr("Judges see commits from this repo")} />
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm"><GithubIcon size={16} /><span className="truncate font-mono text-[13px] text-ink-2">{team.repoUrl ? team.repoUrl.replace('https://', '') : tr("Not set yet")}</span></div>
+          <CardHeader title={tr("Team repository")} subtitle={tr("Judges see this name with your submission")} />
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm"><FolderGit2 size={16} /><span className="truncate font-mono text-[13px] text-ink-2">{team.repo || tr("Not set yet")}</span></div>
           <p className="mt-2 text-xs text-muted">{tr("Edit it on the Submission page.")}</p>
         </Card>
       </div>

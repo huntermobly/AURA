@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  GoogleAuthProvider,
   isSignInWithEmailLink,
   sendSignInLinkToEmail,
   signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithEmailLink,
-  signInWithPopup,
 } from "firebase/auth";
+import { LOCAL } from "@hackos/shared/local";
 import { api } from "../api/client";
 import { auth } from "../firebase";
 import { errorMessage } from "../lib/hooks";
@@ -22,14 +21,14 @@ const POINTS = [
   { icon: Gavel, text: "Judging, results and reward tracking" },
 ];
 
-// Sign-in (plan A2): Google, email link, and the volunteer scanner login
-// (event code + PIN). The emulator password form shows in development only.
+// Sign-in (plan A2): email and password, a sign-in link, and the volunteer
+// scanner login (event code + PIN). Everything stays on this computer: no email
+// is sent, so the page shows the link itself.
 
-const USING_EMULATORS = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === "true";
-
-/** The newest email sign-in link the Auth emulator generated for this address. */
-async function emulatorSignInLink(email: string): Promise<string | undefined> {
-  const res = await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${import.meta.env.VITE_FIREBASE_PROJECT_ID}/oobCodes`);
+/** The newest sign-in link the local login service made for this address. */
+async function localSignInLink(email: string): Promise<string | undefined> {
+  const { host, port } = LOCAL.authEmulator;
+  const res = await fetch(`http://${host}:${port}/emulator/v1/projects/${LOCAL.projectId}/oobCodes`);
   const { oobCodes = [] } = (await res.json()) as { oobCodes?: { email: string; requestType: string; oobLink: string }[] };
   return oobCodes.filter((c) => c.email.toLowerCase() === email.toLowerCase() && c.requestType === "EMAIL_SIGNIN").at(-1)?.oobLink;
 }
@@ -54,8 +53,7 @@ export function Login() {
   const [eventCode, setEventCode] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  /** Local emulator only: it sends no real email, so we show the link it generated. */
-  const [devLink, setDevLink] = useState("");
+  const [link, setLink] = useState("");
 
   useEffect(() => {
     if (!isSignInWithEmailLink(auth, window.location.href)) return;
@@ -115,38 +113,39 @@ export function Login() {
         <p className="muted">Sign in to your event workspace.</p>
         {notice && <div className="notice">{notice}</div>}
 
-        <button className="google-button" disabled={busy} onClick={attempt(() => signInWithPopup(auth, new GoogleAuthProvider()))}>
-          <b>G</b> Continue with Google
-        </button>
+        <form className="password-login" onSubmit={attempt(() => signInWithEmailAndPassword(auth, email, password))}>
+          <label>
+            Email address
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="organizer1@hackos.test" autoComplete="username" required />
+          </label>
+          <label>
+            Password
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </label>
+          <button className="primary full" disabled={busy}>
+            Sign in
+          </button>
+        </form>
 
         <div className="or">
           <span />
-          or use an email link
+          no password yet?
           <span />
         </div>
-        <form
-          onSubmit={attempt(async () => {
+        <button
+          className="secondary full"
+          disabled={busy || !email.includes("@")}
+          onClick={attempt(async () => {
             await sendSignInLinkToEmail(auth, email, { url: window.location.origin, handleCodeInApp: true });
             localStorage.setItem("emailForSignIn", email);
-            if (USING_EMULATORS) {
-              setDevLink((await emulatorSignInLink(email)) ?? "");
-              setNotice("Local emulator: no email is sent. Use the button below to open the sign-in link.");
-            } else {
-              setNotice("Sign-in link sent. Open it on this device to continue.");
-            }
+            setLink((await localSignInLink(email)) ?? "");
           })}
         >
-          <label>
-            Email address
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@organization.com" required />
-          </label>
-          <button className="primary full" disabled={busy}>
-            Send sign-in link
-          </button>
-        </form>
-        {devLink && (
-          <a className="secondary full dev-link" href={devLink}>
-            Open sign-in link (local emulator)
+          Get a sign-in link for this email
+        </button>
+        {link && (
+          <a className="secondary full dev-link" href={link}>
+            Open the sign-in link
           </a>
         )}
 
@@ -167,24 +166,6 @@ export function Login() {
           </form>
         </details>
 
-        {import.meta.env.DEV && (
-          <details className="dev-login">
-            <summary>Development only: emulator email and password</summary>
-            <form onSubmit={attempt(() => signInWithEmailAndPassword(auth, email, password))}>
-              <label>
-                Account email
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              </label>
-              <label>
-                Password
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="hackos-dev-123" required />
-              </label>
-              <button className="secondary full" disabled={busy}>
-                Sign in
-              </button>
-            </form>
-          </details>
-        )}
         <p className="login-foot">Access is by invitation. Ask your organizer if you can't sign in.</p>
       </div>
     </div>

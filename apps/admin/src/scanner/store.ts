@@ -2,6 +2,7 @@ import { doc, getDocFromServer, setDoc } from "firebase/firestore";
 import { CHAIN_GENESIS, computeEntryHash } from "@hackos/shared/crypto";
 import { api } from "../api/client";
 import { db as firestore } from "../firebase";
+import { serverAnswers } from "../lib/online";
 import { getMeta, metaKey, sdb, setMeta, type LogEntry } from "./db";
 import type { RosterEntry } from "./verify";
 
@@ -60,8 +61,8 @@ export async function loadRoster(eventId: string) {
 
 /**
  * Appends one attempt to this phone's hash chain, then writes it to Firestore.
- * With offline persistence the write is queued and uploads when the internet
- * returns; `synced` flips once the server confirms it.
+ * With offline persistence the write is queued and uploads when the local
+ * server answers; `synced` flips once the server confirms it.
  */
 export async function appendLog(
   partial: Omit<LogEntry, "id" | "prevHash" | "entryHash" | "synced">,
@@ -92,7 +93,7 @@ export async function appendLog(
 
 /** After a reload, confirms which queued entries the server now has. */
 export async function confirmSynced(eventId: string) {
-  if (!navigator.onLine) return 0;
+  if (!(await serverAnswers())) return 0;
   const pending = await sdb.log.where("eventId").equals(eventId).filter((e) => e.synced === 0).toArray();
   let confirmed = 0;
   for (const e of pending) {
