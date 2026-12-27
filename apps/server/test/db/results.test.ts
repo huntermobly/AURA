@@ -1,12 +1,11 @@
 import { parse } from "csv-parse/sync";
-import { Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COL } from "@hackos/shared";
-import { resetEmulators as wipe, seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
+import { COL } from "@aura/shared";
+import { Timestamp, db } from "../../src/core/db.js";
+import { seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
 import { escalateOverdueComplaints, markOverdueRewards } from "../../src/admin/rewards/rewards.js";
 import { col } from "../../src/core/events.js";
-import { db } from "../../src/core/firebase.js";
-import { api, auditFor, bearer, outboxFor, resetEmulators, tokenFor } from "./helpers.js";
+import { api, auditFor, bearer, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
 // On the seed: D20 mentors, D22 judging setup, D24 scoring and results,
 // D25 certificates, D26 rewards/complaints/ratings, D27 exports, D28 analytics.
@@ -19,12 +18,16 @@ let orgUid: string;
 const uidOf = (role: string, i = 0) => s.staff.filter((x) => x.role === role)[i]!.uid;
 
 beforeAll(async () => {
-  await resetEmulators();
-  await wipe();
+  await resetDatabase();
   s = await seed();
   E = s.eventId;
   orgUid = uidOf("organizer");
   org = await tokenFor(orgUid, { role: "organizer", eventId: E });
+  // Ratings open after the event, so the demo data has none.
+  for (let i = 1; i <= 20; i++) {
+    const uid = `p${String(i).padStart(3, "0")}`;
+    await col(E, "ratings").doc(uid).set({ uid, scores: { organization: 4, mentors: 3 + (i % 3), judging: 4, comms: 5, infra: 3, rewards: 4 }, text: "Good", createdAt: Timestamp.now() });
+  }
 });
 
 describe("D20: mentors", () => {
@@ -124,6 +127,20 @@ describe("D24: scoring and leaderboard", () => {
     expect((await api().put(`/api/admin/events/${E}/rubric/current`).set(bearer(org)).send({ criteria })).status).toBe(409);
   });
 
+  it("another judging round has its own scores and leaderboard", async () => {
+    const judge = uidOf("judge");
+    const token = await tokenFor(judge, { role: "judge", eventId: E });
+    const [teamId] = (await col(E, "judgeAssignments").doc(judge).get()).get("teamIds") as string[];
+    const main = (await api().get(`/api/admin/events/${E}/leaderboard`).set(bearer(org))).body.teams;
+    const put = await api().put(`/api/admin/events/${E}/scores/${teamId}`).set(bearer(token)).send({ criteria: { a: 10, b: 5 }, submit: true, round: "round2" });
+    expect(put.body).toEqual({ total: 75, locked: true });
+    const second = await api().get(`/api/admin/events/${E}/leaderboard?round=round2`).set(bearer(org));
+    expect(second.body.teams).toMatchObject([{ teamId, total: 75, judges: 1 }]);
+    const mine = await api().get(`/api/admin/events/${E}/scores?round=round2`).set(bearer(token));
+    expect(mine.body.items).toHaveLength(1);
+    expect((await api().get(`/api/admin/events/${E}/leaderboard`).set(bearer(org))).body.teams).toEqual(main);
+  });
+
   it("publishing results makes the leaderboard visible and tells everyone", async () => {
     await col(E, "participants").doc("p001").update({ checkedInAt: Timestamp.now(), status: "room_assigned" });
     const res = await api().post(`/api/admin/events/${E}/results/publish`).set(bearer(org));
@@ -143,7 +160,7 @@ describe("D25: certificates", () => {
 
     const verify = await api().get(`/api/public/certificates/${certId}`);
     expect(verify.status).toBe(200);
-    expect(verify.body).toMatchObject({ valid: true, type: "winner", eventName: "HACKOS Demo Hackathon 2026" });
+    expect(verify.body).toMatchObject({ valid: true, type: "winner", eventName: "AURA Demo Hackathon 2026" });
     expect(verify.body.rank).toBeGreaterThanOrEqual(1);
 
     const pdf = await api().get(`/api/public/certificates/${certId}/pdf`).buffer(true).parse((r, cb) => {
@@ -274,6 +291,6 @@ describe("D22: automatic judge assignment", () => {
     expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(1);
     const judges = await api().get(`/api/admin/events/${E}/judges`).set(bearer(org));
     expect(judges.body.items.every((j: { teamIds: string[] }) => j.teamIds.length === 20)).toBe(true);
-    expect(await db.collection(COL.users).where("role", "==", "judge").count().get().then((c) => c.data().count)).toBe(5);
+    expect(await db.collection(COL.users).where("role", "==", "judge").count()).toBe(5);
   });
 });

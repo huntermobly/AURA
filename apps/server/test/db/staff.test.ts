@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { auth } from "../../src/core/firebase.js";
-import { api, auditFor, bearer, eventBody, idTokenFromCustomToken, resetEmulators, tokenFor } from "./helpers.js";
+import { findAccount, startSession } from "../../src/core/accounts.js";
+import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
 // D5: staff and roles.
 
@@ -10,29 +10,26 @@ let eventId: string;
 let eventCode: string;
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   superToken = await tokenFor("super1", { role: "superadmin", eventId: "*" });
   const body = eventBody();
   eventCode = body.code;
   eventId = (await api().post("/api/admin/events").set(bearer(superToken)).send(body)).body.id;
 });
 
-/** Claims as they appear in a fresh ID token after signing in. */
-async function claimsOf(uid: string) {
-  const token = await idTokenFromCustomToken(await auth.createCustomToken(uid));
-  return auth.verifyIdToken(token);
-}
+/** What the server says about an account that signs in. */
+const signedIn = async (token: string) => (await api().get("/api/auth/me").set(bearer(token))).body as Record<string, unknown>;
+const uidOf = async (email: string) => (await findAccount(email))!.id;
 
 describe("D5: staff and roles", () => {
-  it("super admin creates an organizer, whose claims are set", async () => {
+  it("super admin creates an organizer, who gets the role", async () => {
     const res = await api()
       .post("/api/admin/staff")
       .set(bearer(superToken))
-      .send({ email: "org@hackos.test", name: "Org", role: "organizer", eventId });
+      .send({ email: "org@aura.test", name: "Org", role: "organizer", eventId });
     expect(res.status).toBe(201);
-    const claims = await claimsOf(res.body.uid);
-    expect(claims).toMatchObject({ role: "organizer", eventId });
-    orgToken = await idTokenFromCustomToken(await auth.createCustomToken(res.body.uid));
+    orgToken = await startSession(res.body.uid);
+    expect(await signedIn(orgToken)).toMatchObject({ role: "organizer", eventId, email: "org@aura.test" });
   });
 
   it("organizer creates volunteer, mentor and judge in their own event", async () => {
@@ -40,20 +37,20 @@ describe("D5: staff and roles", () => {
       const res = await api()
         .post("/api/admin/staff")
         .set(bearer(orgToken))
-        .send({ email: `${role}@hackos.test`, name: role, role });
+        .send({ email: `${role}@aura.test`, name: role, role });
       expect(res.status).toBe(201);
-      expect(await claimsOf(res.body.uid)).toMatchObject({ role, eventId });
+      expect(await signedIn(await startSession(res.body.uid))).toMatchObject({ role, eventId });
     }
     expect(await auditFor(eventId, "staff.create")).toHaveLength(4);
   });
 
   it("organizer cannot create an organizer or staff for another event", async () => {
-    const a = await api().post("/api/admin/staff").set(bearer(orgToken)).send({ email: "x@hackos.test", name: "X", role: "organizer" });
+    const a = await api().post("/api/admin/staff").set(bearer(orgToken)).send({ email: "x@aura.test", name: "X", role: "organizer" });
     expect(a.status).toBe(403);
     const b = await api()
       .post("/api/admin/staff")
       .set(bearer(orgToken))
-      .send({ email: "y@hackos.test", name: "Y", role: "judge", eventId: "other" });
+      .send({ email: "y@aura.test", name: "Y", role: "judge", eventId: "other" });
     expect(b.status).toBe(403);
   });
 
@@ -61,29 +58,28 @@ describe("D5: staff and roles", () => {
     const res = await api().get("/api/admin/staff").set(bearer(orgToken));
     expect(res.status).toBe(200);
     expect(res.body.items.map((s: { email: string }) => s.email).sort()).toEqual(
-      ["judge@hackos.test", "mentor@hackos.test", "org@hackos.test", "volunteer@hackos.test"],
+      ["judge@aura.test", "mentor@aura.test", "org@aura.test", "volunteer@aura.test"],
     );
   });
 
-  it("changes a role (audited) and the new claim applies", async () => {
-    const mentor = (await auth.getUserByEmail("mentor@hackos.test")).uid;
+  it("changes a role (audited), which applies at once", async () => {
+    const mentor = await uidOf("mentor@aura.test");
     const res = await api().patch(`/api/admin/staff/${mentor}/role`).set(bearer(orgToken)).send({ role: "judge", reason: "Needed more judges" });
     expect(res.status).toBe(200);
-    expect(await claimsOf(mentor)).toMatchObject({ role: "judge" });
+    expect(await signedIn(await startSession(mentor))).toMatchObject({ role: "judge" });
     const [entry] = await auditFor(eventId, "staff.role");
     expect(entry).toMatchObject({ before: { role: "mentor" }, after: { role: "judge" }, reason: "Needed more judges" });
   });
 
-  it("issues a volunteer PIN that logs in to the scanner with volunteer claims", async () => {
-    const vol = (await auth.getUserByEmail("volunteer@hackos.test")).uid;
+  it("issues a volunteer PIN that signs the volunteer in", async () => {
+    const vol = await uidOf("volunteer@aura.test");
     const pinRes = await api().post(`/api/admin/staff/${vol}/pin`).set(bearer(orgToken));
     expect(pinRes.status).toBe(200);
     expect(pinRes.body.pin).toMatch(/^\d{6}$/);
 
     const login = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin: pinRes.body.pin });
     expect(login.status).toBe(200);
-    const claims = await auth.verifyIdToken(await idTokenFromCustomToken(login.body.token));
-    expect(claims).toMatchObject({ uid: vol, role: "volunteer", eventId });
+    expect(await signedIn(login.body.token)).toMatchObject({ uid: vol, role: "volunteer", eventId });
 
     const wrongPin = pinRes.body.pin === "000000" ? "111111" : "000000";
     const wrong = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin: wrongPin });
@@ -98,12 +94,14 @@ describe("D5: staff and roles", () => {
   });
 
   it("a disabled volunteer can't log in", async () => {
-    const vol = (await auth.getUserByEmail("volunteer@hackos.test")).uid;
+    const vol = await uidOf("volunteer@aura.test");
     const { pin } = (await api().post(`/api/admin/staff/${vol}/pin`).set(bearer(orgToken))).body;
+    const before = await startSession(vol);
     const dis = await api().post(`/api/admin/staff/${vol}/disable`).set(bearer(orgToken)).send({ reason: "Left the event" });
     expect(dis.status).toBe(200);
     const login = await api().post("/api/admin/auth/volunteer-login").send({ eventCode, pin });
     expect(login.status).toBe(401);
-    expect((await auth.getUser(vol)).disabled).toBe(true);
+    expect((await findAccount("volunteer@aura.test"))!.get("disabled")).toBe(true);
+    expect((await api().get("/api/auth/me").set(bearer(before))).status).toBe(401); // signed out everywhere
   });
 });

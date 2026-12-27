@@ -1,20 +1,18 @@
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COL, DOC } from "@hackos/shared";
-import { isLocalUploadUrl } from "@hackos/shared/local";
-import { b64u, verifyCredential, verifyDeviceResponse, challengeMessage, utf8 } from "@hackos/shared/crypto";
-import { resetEmulators as wipe, seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
+import { COL, DOC } from "@aura/shared";
+import { isLocalUploadUrl } from "@aura/shared/local";
+import { FieldValue, Timestamp, db } from "../../src/core/db.js";
+import { seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
 import { rebalanceDueSlots } from "../../src/admin/allotment/allotment.service.js";
-import { completeEnrollment, enrollWithToken } from "../../src/admin/digital-id/credentials.js";
+
 import { runEligibility } from "../../src/admin/eligibility/engine.js";
 import { detectDuplicates } from "../../src/admin/registrations/duplicates.js";
 import { col } from "../../src/core/events.js";
-import { db } from "../../src/core/firebase.js";
 import { stats } from "../../src/core/stats.js";
-import { api, auditFor, bearer, outboxFor, resetEmulators, tokenFor } from "./helpers.js";
+import { api, auditFor, bearer, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
 // Runs the admin pipeline on the seed data: D7 seed, D8 duplicates, D9
-// eligibility, D12 allotment, D13 digital ID, D15 stats.
+// eligibility, D12 allotment, D14 check-in, D15 stats.
 
 let s: SeedSummary;
 let E: string;
@@ -22,8 +20,7 @@ let org: string;
 let vol: string;
 
 beforeAll(async () => {
-  await resetEmulators();
-  await wipe();
+  await resetDatabase();
   s = await seed();
   E = s.eventId;
   org = await tokenFor(s.staff.find((x) => x.role === "organizer")!.uid, { role: "organizer", eventId: E });
@@ -34,7 +31,7 @@ const pairId = (a: string, b: string) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 
 describe("D7: seed", () => {
   it("creates the planned data set", async () => {
-    const count = async (path: string) => (await db.collection(path).count().get()).data().count;
+    const count = async (path: string) => await db.collection(path).count();
     expect(await count(`events/${E}/participants`)).toBe(200);
     expect(await count(`events/${E}/teams`)).toBe(50);
     expect(await count(`events/${E}/rooms`)).toBe(10);
@@ -65,12 +62,12 @@ describe("D8: registrations and duplicates", () => {
   });
 
   it("masks contact details for volunteers but not organizers", async () => {
-    const o = await api().get(`/api/admin/events/${E}/participants/p001`).set(bearer(org));
-    const v = await api().get(`/api/admin/events/${E}/participants/p001`).set(bearer(vol));
+    const o = await api().get(`/api/admin/events/${E}/participants/p002`).set(bearer(org));
+    const v = await api().get(`/api/admin/events/${E}/participants/p002`).set(bearer(vol));
     expect(o.body.profile.email).toMatch(/@students\.test$/);
-    expect(o.body.profile.phone).toMatch(/^\d{12}$/);
+
     expect(v.body.profile.email).toMatch(/^\w\*\*\*@/);
-    expect(v.body.profile.phone).toMatch(/^\*+\d{4}$/);
+
     expect(v.body.profile.emailHash).toBeUndefined();
   });
 
@@ -86,8 +83,8 @@ describe("D8: registrations and duplicates", () => {
   it("merge keeps the earlier record and moves team membership to it", async () => {
     // Earlier record is solo; the later duplicate sits in a team.
     const now = Date.now();
-    await col(E, "participants").doc("early").set({ name: "Zed Early", college: "SAKEC", registeredAt: Timestamp.fromMillis(now - 1e6), status: "registered", rosterVersion: 1 });
-    await col(E, "participants").doc("late").set({ name: "Zed Earlyy", college: "SAKEC", registeredAt: Timestamp.fromMillis(now), status: "registered", rosterVersion: 1, teamId: "team02" });
+    await col(E, "participants").doc("early").set({ name: "Zed Early", college: "SAKEC", registeredAt: Timestamp.fromMillis(now - 1e6), status: "registered" });
+    await col(E, "participants").doc("late").set({ name: "Zed Earlyy", college: "SAKEC", registeredAt: Timestamp.fromMillis(now), status: "registered", teamId: "team02" });
     await col(E, "teams").doc("team02").update({ memberUids: [...(await col(E, "teams").doc("team02").get()).get("memberUids"), "late"] });
     await detectDuplicates(E);
 
@@ -126,7 +123,7 @@ describe("D9: eligibility", () => {
     for (const x of s.ineligible) {
       const p = await col(E, "participants").doc(x.uid).get();
       if (p.get("mergedInto")) continue;
-      if (x.why.startsWith("year")) expect(p.get("eligibility")).toMatchObject({ result: "rejected", reason: expect.stringContaining("Year 5") });
+      if (x.why.startsWith("year")) expect(p.get("eligibility")).toMatchObject({ result: "rejected", reason: expect.stringContaining("Year 6") });
       if (x.why.startsWith("college")) expect(p.get("eligibility")).toMatchObject({ result: "flagged", reason: expect.stringContaining("approved list") });
       if (x.why.startsWith("missing")) expect(p.get("eligibility")).toMatchObject({ result: "flagged", reason: "Missing: city" });
     }
@@ -193,7 +190,8 @@ describe("D12: allotment", () => {
     expect((await col(E, "participants").doc(p.id).get()).get("roomId")).toBe(target.id);
     expect(await auditFor(E, "allotment.move")).toHaveLength(1);
 
-    const full = rooms.docs.find((r) => r.id !== target.id);
+    // Read again: the move above may have changed how many people are in it.
+    const full = await rooms.docs.find((r) => r.id !== target.id)!.ref.get();
     await full!.ref.update({ capacity: full!.get("occupied") });
     const p2 = (await col(E, "participants").where("teamId", "==", "team06").get()).docs.find((x) => x.get("roomId") !== full!.id)!;
     const refused = await api().post(`/api/admin/events/${E}/participants/${p2.id}/move`).set(bearer(org)).send({ roomId: full!.id, reason: "Test" });
@@ -202,69 +200,43 @@ describe("D12: allotment", () => {
   });
 });
 
-describe("D13: digital ID and roster", () => {
-  const devices: { uid: string; pub: string; priv: CryptoKey; cred: Awaited<ReturnType<typeof completeEnrollment>>["credential"] }[] = [];
+describe("D14: check-in by name", () => {
+  const route = () => `/api/admin/events/${E}/checkins`;
+  let person: { id: string; name: string; seat: string };
 
-  it("simulator credentials verify against the roster", async () => {
-    const eligible = (await col(E, "participants").where("eligibility.result", "==", "eligible").limit(3).get()).docs;
-    for (const p of eligible) {
-      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-      const pub = b64u.enc(await crypto.subtle.exportKey("raw", kp.publicKey));
-      const { credential } = await completeEnrollment(E, p.id, pub);
-      devices.push({ uid: p.id, pub, priv: kp.privateKey, cred: credential });
-    }
-
-    const roster = await api().get(`/api/admin/events/${E}/roster`).set(bearer(vol));
-    expect(roster.status).toBe(200);
-    expect(roster.body.participants.length).toBeGreaterThan(190);
-    expect(roster.body.participants[0].email).toBeUndefined();
-
-    for (const d of devices) {
-      expect(await verifyCredential(roster.body.organizerPubKey, d.cred)).toBe(true);
-      const entry = roster.body.participants.find((p: { participantId: string }) => p.participantId === d.uid);
-      expect(entry).toMatchObject({ devicePubKey: d.pub, status: "enrolled" });
-      expect(entry.backupCodeHash).toMatch(/^[0-9a-f]{64}$/);
-      // The device can answer a challenge the scanner will accept.
-      const m = { n: "nonce", vid: "vd1", ev: E, pid: d.uid };
-      const sig = b64u.enc(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, d.priv, utf8(challengeMessage(m))));
-      expect(await verifyDeviceResponse(entry.devicePubKey, m, sig)).toBe(true);
-    }
+  it("a volunteer finds the person by any part of the name", async () => {
+    const p = (await col(E, "participants").where("slotId", "==", "slot4").get()).docs.find((d) => d.get("roomId") && !d.get("mergedInto"))!;
+    person = { id: p.id, name: p.get("name"), seat: p.get("seat") };
+    const found = await api().get(`/api/admin/events/${E}/participants?name=${encodeURIComponent(person.name.slice(1).toUpperCase())}`).set(bearer(vol));
+    expect(found.body.items.map((x: { id: string }) => x.id)).toContain(person.id);
   });
 
-  it("a revoked participant appears in the revoked list of the next roster delta", async () => {
-    const before = (await api().get(`/api/admin/events/${E}/roster`).set(bearer(vol))).body.rosterVersion;
-    const res = await api().post(`/api/admin/events/${E}/participants/${devices[0]!.uid}/revoke`).set(bearer(org)).send({ reason: "Phone reported stolen" });
-    expect(res.status).toBe(200);
-
-    const delta = await api().get(`/api/admin/events/${E}/roster?since=${before}`).set(bearer(vol));
-    expect(delta.body.rosterVersion).toBeGreaterThan(before);
-    expect(delta.body.revoked).toEqual([devices[0]!.uid]);
-    expect(delta.body.participants).toHaveLength(1); // only what changed
-    expect(await auditFor(E, "id.revoke")).toHaveLength(1);
+  it("checks them in once, even when two volunteers do it together", async () => {
+    const both = await Promise.all([1, 2].map(() => api().post(route()).set(bearer(vol)).send({ participantId: person.id })));
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(both.find((r) => r.status === 201)!.body).toMatchObject({ name: person.name, seat: person.seat });
+    expect((await col(E, "participants").doc(person.id).get()).get("status")).toBe("room_assigned");
+    expect((await outboxFor(person.id)).filter((m) => m.template === "checkin_welcome")).toHaveLength(1);
   });
 
-  it("enrollment links are single-use and hashed at rest", async () => {
-    const target = (await col(E, "participants").where("eligibility.result", "==", "eligible").get()).docs.find(
-      (p) => !p.get("enrollment"),
-    )!;
-    const res = await api().post(`/api/admin/events/${E}/enrollment/send`).set(bearer(org)).send({ uids: [target.id] });
-    expect(res.body.sent).toBe(1);
-
-    const msg = (await outboxFor(target.id)).find((m) => m.template === "enrollment_link")!;
-    const token = new URL((msg.vars as { link: string }).link).searchParams.get("token")!;
-    expect((await col(E, "enrollTokens").doc(token).get()).exists).toBe(false); // stored only as a hash
-
-    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-    const pub = b64u.enc(await crypto.subtle.exportKey("raw", kp.publicKey));
-    const ok = await enrollWithToken(E, token, pub);
-    expect(ok.uid).toBe(target.id);
-    expect(ok.backupCode).toMatch(/^[A-Z2-9]{8}$/);
-    await expect(enrollWithToken(E, token, pub)).rejects.toMatchObject({ code: "TOKEN_USED" });
+  it("refuses merged records and unknown people", async () => {
+    expect((await api().post(route()).set(bearer(vol)).send({ participantId: "late" })).status).toBe(404);
+    expect((await api().post(route()).set(bearer(vol)).send({ participantId: "nobody" })).status).toBe(404);
   });
 
-  it("volunteers can't revoke or send links", async () => {
-    const res = await api().post(`/api/admin/events/${E}/participants/p010/revoke`).set(bearer(vol)).send({ reason: "nope" });
-    expect(res.status).toBe(403);
+  it("an organizer can undo it with a reason, and the person can be checked in again", async () => {
+    const [entry] = (await api().get(route()).set(bearer(vol))).body.items;
+    expect(entry.name).toBe(person.name);
+    expect((await api().post(`${route()}/${entry.id}/undo`).set(bearer(vol)).send({ reason: "Wrong person" })).status).toBe(403);
+    expect((await api().post(`${route()}/${entry.id}/undo`).set(bearer(org)).send({})).status).toBe(400);
+    expect((await api().post(`${route()}/${entry.id}/undo`).set(bearer(org)).send({ reason: "Wrong person" })).status).toBe(200);
+    const after = await col(E, "participants").doc(person.id).get();
+    expect(after.get("checkedInAt") ?? null).toBeNull();
+    expect(after.get("status")).toBe("travel_booked");
+    expect(await auditFor(E, "checkin.undo")).toHaveLength(1);
+    expect((await api().post(route()).set(bearer(vol)).send({ participantId: person.id })).status).toBe(201);
+    const undone = await api().get(`${route()}?filter=undone`).set(bearer(org));
+    expect(undone.body.items).toHaveLength(1);
   });
 });
 
@@ -280,14 +252,15 @@ describe("D15: live stats", () => {
     expect(live.eligible).toBe(parts.filter((p) => p.get("eligibility.result") === "eligible").length);
     expect(live.flagged).toBe(parts.filter((p) => p.get("eligibility.result") === "flagged").length);
     expect(live.teams).toBe(50);
-    expect(live.enrolled).toBe(parts.filter((p) => p.get("enrollment.status") === "enrolled").length);
+    expect(live.checkedIn).toBe(1);
+    expect(live.checkedIn).toBe(parts.filter((p) => p.get("checkedInAt")).length);
     expect(live.submissions).toBe(10);
     for (const [slotId, v] of Object.entries(live.arrivedBySlot as Record<string, { expected: number }>)) {
       expect(v.expected).toBe(parts.filter((p) => p.get("slotId") === slotId).length);
     }
     const rooms = await col(E, "rooms").get();
     for (const r of rooms.docs) expect(live.roomOccupancy[r.id]).toEqual({ capacity: r.get("capacity"), occupied: r.get("occupied") });
-    const queued = (await db.collection(COL.outbox).where("eventId", "==", E).where("status", "==", "queued").count().get()).data().count;
+    const queued = await db.collection(COL.outbox).where("eventId", "==", E).where("status", "==", "queued").count();
     expect(live.outbox.queued).toBe(queued);
   });
 
@@ -335,13 +308,11 @@ describe("D12: rebalance seats late arrivals with their team", () => {
     expect((await onTime!.ref.get()).get("roomId")).toBe(room); // checked-in people keep their seat
   });
 
-  it("seed participants have mock photos in the roster", async () => {
-    const roster = await api().get(`/api/admin/events/${E}/roster`).set(bearer(vol));
-    // Seeded IDs only; the merge test above added "early" by hand, without a profile.
-    const seeded = roster.body.participants.filter((p: { participantId: string }) => /^p\d{3}$/.test(p.participantId));
-    expect(seeded.length).toBeGreaterThan(190);
-    expect(seeded.every((p: { photoUrl: string }) => isLocalUploadUrl(p.photoUrl))).toBe(true);
-    const photo = await api().get(new URL(seeded[0].photoUrl).pathname);
+  it("seeded people have photos from this computer", async () => {
+    const people = await db.collection(COL.users).where("eventId", "==", E).where("role", "==", "participant").get();
+    expect(people.size).toBeGreaterThan(190);
+    expect(people.docs.every((p) => isLocalUploadUrl(p.get("photoUrl")))).toBe(true);
+    const photo = await api().get(new URL(people.docs[0]!.get("photoUrl")).pathname);
     expect(photo.status).toBe(200);
     expect(photo.headers["content-type"]).toContain("image/svg+xml");
   });

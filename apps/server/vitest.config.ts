@@ -1,10 +1,10 @@
 import { defineConfig } from "vitest/config";
 
-// Unit tests only. Emulator tests: `pnpm test:emu` from the repo root.
+// Unit tests only. Tests that use the database: `pnpm test:db`.
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
-    exclude: ["test/emu/**", "**/node_modules/**"],
+    exclude: ["test/db/**", "**/node_modules/**"],
     env: {
       NODE_ENV: "test",
     },

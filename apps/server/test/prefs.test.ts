@@ -11,10 +11,10 @@ describe("notification preferences", () => {
     expect(wantsMessage(prefs, "results_published", 1, "app")).toBe(true);
     expect(wantsMessage(prefs, "schedule_changed", 1, "app")).toBe(true);
   });
-  it("always sends emergencies, receipts and enrollment links", () => {
+  it("always sends emergencies, receipts and confirmations", () => {
     const off = { announcements_App: false, results_App: false, team_App: false, schedule_App: false };
     expect(wantsMessage(off, "announcement", 0, "app")).toBe(true);
     expect(wantsMessage(off, "submission_receipt", 1, "app")).toBe(true);
-    expect(wantsMessage(off, "enrollment_link", 1, "app")).toBe(true);
+    expect(wantsMessage(off, "registration_confirmed", 1, "app")).toBe(true);
   });
 });

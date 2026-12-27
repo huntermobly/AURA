@@ -1,9 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-// Browser tests for the admin portal against the running dev stack:
-//   pnpm dev            (terminal 1)
-//   pnpm seed --pipeline && pnpm simulate enroll --count 3
-//   pnpm test:e2e
+// Browser tests of both apps against the running app:
+//   pnpm seed --pipeline
+//   pnpm dev            (keep it running)
+//   pnpm test:e2e       (in a second terminal)
 export default defineConfig({
   testDir: ".",
   timeout: 90_000,

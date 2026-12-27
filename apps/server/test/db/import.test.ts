@@ -1,29 +1,29 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { COL } from "@hackos/shared";
+import { COL } from "@aura/shared";
+import { db } from "../../src/core/db.js";
 import { allotOne } from "../../src/admin/allotment/allotment.service.js";
-import { decrypt, hashPhone } from "../../src/core/crypto.js";
+import { decrypt, hashEmail } from "../../src/core/crypto.js";
 import { col } from "../../src/core/events.js";
-import { db } from "../../src/core/firebase.js";
-import { api, bearer, eventBody, resetEmulators, tokenFor } from "./helpers.js";
+import { api, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// D8 CSV import (uniqueKeys enforced) and D12 incremental allotment for late bookings.
+// D8 CSV import (one account per email) and D12 incremental allotment for late bookings.
 
 let E: string;
 let org: string;
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   const su = await tokenFor("super1", { role: "superadmin", eventId: "*" });
   E = (await api().post("/api/admin/events").set(bearer(su)).send(eventBody())).body.id;
   org = await tokenFor("org1", { role: "organizer", eventId: E });
 });
 
-const CSV = `name,email,phone,college,year,city,skills,githubUsername,track,teamName
-Asha Rao,asha@x.test,+91 98200 00001,SAKEC,2,Mumbai,react;node,asharao,AI,Ctrl Alt Elite
-Bilal Khan,bilal@x.test,9820000002,SAKEC,3,Mumbai,python|ml,bilalk,AI,Ctrl Alt Elite
-Chitra Iyer,chitra@x.test,9820000003,VJTI,2,Pune,design,,Open,
-Bad Row,not-an-email,123,,,,,,,
-Dee Unknown,dee@x.test,9820000004,VJTI,2,Pune,,,Robotics,
+const CSV = `name,email,college,year,city,skills,githubUsername,track,teamName
+Asha Rao,asha@x.test,SAKEC,2,Mumbai,react;node,asharao,AI,Ctrl Alt Elite
+Bilal Khan,bilal@x.test,SAKEC,3,Mumbai,python|ml,bilalk,AI,Ctrl Alt Elite
+Chitra Iyer,chitra@x.test,VJTI,2,Pune,design,,Open,
+Bad Row,not-an-email,,,,,,,
+Dee Unknown,dee@x.test,VJTI,2,Pune,,,Robotics,
 `;
 
 describe("D8: CSV import", () => {
@@ -43,26 +43,21 @@ describe("D8: CSV import", () => {
   });
 
   it("stores contact details encrypted, with lookup hashes", async () => {
-    const users = await db.collection(COL.users).where("phoneHash", "==", hashPhone("9820000001")).get();
+    const users = await db.collection(COL.users).where("emailHash", "==", hashEmail("asha@x.test")).get();
     expect(users.size).toBe(1);
     const u = users.docs[0]!;
-    expect(u.get("phoneEnc")).not.toContain("9820000001");
-    expect(decrypt(u.get("phoneEnc"))).toBe("919820000001");
+    expect(u.get("emailEnc")).not.toContain("asha");
     expect(decrypt(u.get("emailEnc"))).toBe("asha@x.test");
     expect(u.get("skills")).toEqual(["react", "node"]);
   });
 
-  it("blocks a second registration with the same phone or email", async () => {
-    const again = `name,email,phone,college
-Asha Again,asha.new@x.test,98200 00001,SAKEC
-Bilal Again,bilal@x.test,9820000099,SAKEC
+  it("blocks a second registration with the same email", async () => {
+    const again = `name,email,college
+Bilal Again,BILAL@x.test,SAKEC
 `;
     const res = await api().post(`/api/admin/events/${E}/registrations/import`).set(bearer(org)).send({ csv: again });
     expect(res.body.created).toBe(0);
-    expect(res.body.errors.map((e: { message: string }) => e.message)).toEqual([
-      "This phone number is already registered",
-      "This email is already registered",
-    ]);
+    expect(res.body.errors.map((e: { message: string }) => e.message)).toEqual(["This email is already registered"]);
   });
 });
 

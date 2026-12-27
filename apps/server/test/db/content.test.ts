@@ -1,13 +1,12 @@
-import { Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COL } from "@hackos/shared";
+import { COL } from "@aura/shared";
+import { Timestamp, db } from "../../src/core/db.js";
 import { remindDueTasks } from "../../src/admin/ops/routes.js";
 import { updateSeenCounts } from "../../src/admin/announcements/announcements.js";
 import { releaseDueProblems } from "../../src/admin/problems/problems.js";
-import { col, eventRef } from "../../src/core/events.js";
-import { db } from "../../src/core/firebase.js";
-import { issueFoodPass } from "../../src/core/foodpass.js";
-import { api, auditFor, bearer, eventBody, resetEmulators, tokenFor } from "./helpers.js";
+import { col } from "../../src/core/events.js";
+
+import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
 // D16 schedule, D17 problems, D18 announcements, D19 outbox, D21 volunteer ops.
 
@@ -20,7 +19,7 @@ const outboxWhere = async (template: string) =>
   (await db.collection(COL.outbox).where("eventId", "==", E).where("template", "==", template).get()).docs.map((d) => d.data());
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   const su = await tokenFor("super1", { role: "superadmin", eventId: "*" });
   E = (await api().post("/api/admin/events").set(bearer(su)).send(eventBody({ tracks: ["AI", "FinTech"] }))).body.id;
   org = await tokenFor("org1", { role: "organizer", eventId: E });
@@ -29,9 +28,9 @@ beforeAll(async () => {
   // 3 AI people in room r1, 2 FinTech people in room r2, one merged record.
   const people: [string, string, string][] = [["a1", "AI", "r1"], ["a2", "AI", "r1"], ["a3", "AI", "r1"], ["f1", "FinTech", "r2"], ["f2", "FinTech", "r2"]];
   for (const [uid, track, roomId] of people) {
-    await col(E, "participants").doc(uid).set({ name: uid, track, roomId, status: "eligible", registeredAt: Timestamp.now(), rosterVersion: 1 });
+    await col(E, "participants").doc(uid).set({ name: uid, track, roomId, status: "eligible", registeredAt: Timestamp.now() });
   }
-  await col(E, "participants").doc("gone").set({ name: "gone", track: "AI", roomId: "r1", mergedInto: "a1", status: "rejected", registeredAt: Timestamp.now(), rosterVersion: 1 });
+  await col(E, "participants").doc("gone").set({ name: "gone", track: "AI", roomId: "r1", mergedInto: "a1", status: "rejected", registeredAt: Timestamp.now() });
 });
 
 describe("D16: schedule", () => {
@@ -153,7 +152,7 @@ describe("D19: outbox dashboard", () => {
     expect(created.body.created).toBeGreaterThan(15);
     const all = await api().get("/api/admin/templates").set(bearer(org));
     const ids = all.body.items.map((t: { id: string }) => t.id);
-    for (const t of ["announcement", "schedule_changed", "problem_released", "checkin_welcome", "enrollment_link"]) expect(ids).toContain(t);
+    for (const t of ["announcement", "schedule_changed", "problem_released", "checkin_welcome", "registration_confirmed"]) expect(ids).toContain(t);
 
     await api().put("/api/admin/templates/announcement").set(bearer(org)).send({ channel: "app", body: "📢 {{title}}: {{body}}" });
     expect((await api().post("/api/admin/templates/defaults").set(bearer(org))).body.created).toBe(0);
@@ -162,33 +161,28 @@ describe("D19: outbox dashboard", () => {
 });
 
 describe("D21: volunteer operations", () => {
-  it("the same food pass scanned twice is rejected the second time", async () => {
+  it("each person gets each meal once, and only after checking in", async () => {
     const now = Date.now();
+    const at = (ms: number) => new Date(now + ms).toISOString();
     await api().put(`/api/admin/events/${E}/food/config`).set(bearer(org)).send({
-      meals: [{ id: "lunch-1", name: "Lunch", startAt: new Date(now - 600_000).toISOString(), endAt: new Date(now + 3_600_000).toISOString() }],
+      meals: [
+        { id: "lunch-1", name: "Lunch", startAt: at(-600_000), endAt: at(3_600_000) },
+        { id: "dinner-1", name: "Dinner", startAt: at(6 * 3_600_000), endAt: at(8 * 3_600_000) },
+      ],
       counters: ["A"],
     });
-    const token = issueFoodPass(E, "a1");
-    const first = await api().post(`/api/admin/events/${E}/food/scan`).set(bearer(vol)).send({ token, mealId: "lunch-1", counter: "A" });
+    const claim = (participantId: string, mealId = "lunch-1", counter = "A") => api().post(`/api/admin/events/${E}/food/claim`).set(bearer(vol)).send({ participantId, mealId, counter });
+    expect((await claim("a1")).status).toBe(409); // not checked in yet
+    await col(E, "participants").doc("a1").update({ checkedInAt: Timestamp.now() });
+    const first = await claim("a1");
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ ok: true, name: "a1", meal: "Lunch" });
-
-    const second = await api().post(`/api/admin/events/${E}/food/scan`).set(bearer(vol)).send({ token, mealId: "lunch-1", counter: "A" });
+    const second = await claim("a1", "lunch-1", "B");
     expect(second.status).toBe(409);
-    expect(second.body.error).toBe("ALREADY_CLAIMED");
-    // A fresh pass for the same person doesn't get round it either.
-    const fresh = await api().post(`/api/admin/events/${E}/food/scan`).set(bearer(vol)).send({ token: issueFoodPass(E, "a1"), mealId: "lunch-1", counter: "B" });
-    expect(fresh.status).toBe(409);
-  });
-
-  it("rejects forged, expired and other-event passes", async () => {
-    const good = issueFoodPass(E, "a2");
-    const forged = good.slice(0, -2) + (good.endsWith("AA") ? "BB" : "AA");
-    const scan = (token: string) => api().post(`/api/admin/events/${E}/food/scan`).set(bearer(vol)).send({ token, mealId: "lunch-1", counter: "A" });
-    expect((await scan(forged)).body.error).toBe("BAD_FOOD_PASS");
-    expect((await scan(issueFoodPass(E, "a2", Date.now() - 3_600_000))).body.message).toMatch(/expired/);
-    expect((await scan(issueFoodPass("other", "a2"))).body.message).toMatch(/different event/);
-    expect((await scan("garbage-token")).status).toBe(400);
+    expect(second.body).toMatchObject({ error: "ALREADY_CLAIMED", details: { counter: "A" } });
+    expect((await claim("a1", "dinner-1")).body.error).toBe("MEAL_NOT_ACTIVE");
+    expect((await claim("a1", "brunch")).status).toBe(400);
+    expect((await claim("gone")).status).toBe(404); // merged record
   });
 
   it("tasks: volunteers update their own, and get one reminder before the due time", async () => {
@@ -218,7 +212,9 @@ describe("D21: volunteer operations", () => {
 
   it("food stats count claims per meal", async () => {
     const res = await api().get(`/api/admin/events/${E}/food/stats`).set(bearer(org));
-    expect(res.body.items).toEqual([{ mealId: "lunch-1", name: "Lunch", claimed: 1 }]);
-    await eventRef(E).get();
+    expect(res.body.items).toEqual([
+      { mealId: "lunch-1", name: "Lunch", claimed: 1 },
+      { mealId: "dinner-1", name: "Dinner", claimed: 0 },
+    ]);
   });
 });

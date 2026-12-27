@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { DOC } from "@hackos/shared";
-import { db } from "../../src/core/firebase.js";
-import { api, auditFor, bearer, eventBody, resetEmulators, tokenFor } from "./helpers.js";
+import { DOC } from "@aura/shared";
+import { db } from "../../src/core/db.js";
+import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
 // D3 (server skeleton) and D6 (event setup).
 
 let superToken: string;
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   superToken = await tokenFor("super1", { role: "superadmin", eventId: "*" });
 });
 
@@ -16,7 +16,7 @@ describe("D3: auth, roles and audit", () => {
   it("health is public", async () => {
     const res = await api().get("/api/public/health");
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: "ok", firestore: "ok" });
+    expect(res.body).toMatchObject({ status: "ok", database: "ok" });
   });
 
   it("rejects a request without a token", async () => {

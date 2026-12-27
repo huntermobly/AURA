@@ -1,11 +1,10 @@
-import { Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COL } from "@hackos/shared";
+import { COL } from "@aura/shared";
+import { Timestamp, db } from "../../src/core/db.js";
 import { accept, decline, expireInvites, INVITE_TTL_MS } from "../../src/admin/replacement/replacement.service.js";
 import { expireWaitlistOffers, respondToOffer } from "../../src/admin/replacement/waitlist.js";
 import { col } from "../../src/core/events.js";
-import { db } from "../../src/core/firebase.js";
-import { api, auditFor, bearer, eventBody, outboxFor, resetEmulators, tokenFor } from "./helpers.js";
+import { api, auditFor, bearer, eventBody, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
 // D11: the full replacement chain — invite, expire, next candidate, decline,
 // waitlist fallback, accept, admin approve.
@@ -21,7 +20,6 @@ async function person(uid: string, skills: string[], p: Record<string, unknown>)
     registeredAt: Timestamp.fromMillis(Date.now() - Number(uid.replace(/\D/g, "") || 0) * 1000),
     status: "eligible",
     eligibility: { result: "eligible", reason: "ok" },
-    rosterVersion: 1,
     ...p,
   });
 }
@@ -29,7 +27,7 @@ async function person(uid: string, skills: string[], p: Record<string, unknown>)
 const rep = async () => (await col(E, "replacements").doc(repId).get()).data()!;
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   const su = await tokenFor("super1", { role: "superadmin", eventId: "*" });
   E = (await api().post("/api/admin/events").set(bearer(su)).send(eventBody())).body.id;
   org = await tokenFor("org1", { role: "organizer", eventId: E });
@@ -134,6 +132,9 @@ describe("D11: waitlist", () => {
     expect(w.status).toBe("offered");
     expect(w.offerExpiresAt.toMillis()).toBeGreaterThan(Date.now());
     await respondToOffer(E, "q2", true);
+    // Accepting really gives them a team.
+    const teamId = (await col(E, "participants").doc("q2").get()).get("teamId") as string;
+    expect((await col(E, "teams").doc(teamId).get()).get("memberUids")).toContain("q2");
     expect((await col(E, "waitlist").doc("q2").get()).get("status")).toBe("accepted");
     await expect(respondToOffer(E, "q2", true)).rejects.toMatchObject({ status: 409 });
   });
@@ -145,5 +146,8 @@ describe("D11: waitlist", () => {
     expect((await col(E, "waitlist").doc("q1").get()).get("status")).toBe("expired");
     await expect(respondToOffer(E, "q1", true)).rejects.toMatchObject({ status: 409 });
     expect(await auditFor(E, "waitlist.expire")).toHaveLength(1);
+    // Someone whose offer ran out can go back on the list.
+    const again = await api().post(`/api/admin/events/${E}/waitlist`).set(bearer(org)).send({ uids: ["q1"] });
+    expect(again.body.added).toEqual(["q1"]);
   });
 });

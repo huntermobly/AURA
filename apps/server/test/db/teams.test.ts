@@ -1,8 +1,8 @@
-import { Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
+import { Timestamp } from "../../src/core/db.js";
 import { lockTeamsIfDue } from "../../src/admin/teams/lock.js";
 import { col, eventRef } from "../../src/core/events.js";
-import { api, auditFor, bearer, eventBody, outboxFor, resetEmulators, tokenFor } from "./helpers.js";
+import { api, auditFor, bearer, eventBody, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
 // D10: teams, admin side.
 
@@ -14,12 +14,11 @@ const participant = (name: string, extra: Record<string, unknown> = {}) => ({
   registeredAt: Timestamp.now(),
   status: "eligible",
   eligibility: { result: "eligible", reason: "ok" },
-  rosterVersion: 1,
   ...extra,
 });
 
 beforeAll(async () => {
-  await resetEmulators();
+  await resetDatabase();
   const su = await tokenFor("super1", { role: "superadmin", eventId: "*" });
   E = (await api().post("/api/admin/events").set(bearer(su)).send(eventBody({ teamMax: 3 }))).body.id;
   org = await tokenFor("org1", { role: "organizer", eventId: E });
