@@ -3,18 +3,18 @@ import { wantsMessage } from "../src/core/prefs.js";
 
 describe("notification preferences", () => {
   it("sends when the person never set preferences", () => {
-    expect(wantsMessage(undefined, "announcement", 1, "whatsapp")).toBe(true);
+    expect(wantsMessage(undefined, "announcement", 1, "app")).toBe(true);
   });
-  it("skips a category turned off for that channel only", () => {
-    const prefs = { announcements_WhatsApp: false, announcements_Push: true };
-    expect(wantsMessage(prefs, "announcement", 1, "whatsapp")).toBe(false);
-    expect(wantsMessage(prefs, "announcement", 1, "push")).toBe(true);
+  it("skips only the category that was turned off", () => {
+    const prefs = { announcements_App: false, results_App: true };
+    expect(wantsMessage(prefs, "announcement", 1, "app")).toBe(false);
+    expect(wantsMessage(prefs, "results_published", 1, "app")).toBe(true);
+    expect(wantsMessage(prefs, "schedule_changed", 1, "app")).toBe(true);
   });
-  it("always sends emergencies, codes, receipts and command replies", () => {
-    const off = { announcements_WhatsApp: false, results_WhatsApp: false };
-    expect(wantsMessage(off, "announcement", 0, "whatsapp")).toBe(true);
-    expect(wantsMessage(off, "otp", 1, "whatsapp")).toBe(true);
-    expect(wantsMessage(off, "submission_receipt", 1, "whatsapp")).toBe(true);
-    expect(wantsMessage(off, "command_reply", 1, "whatsapp")).toBe(true);
+  it("always sends emergencies, receipts and enrollment links", () => {
+    const off = { announcements_App: false, results_App: false, team_App: false, schedule_App: false };
+    expect(wantsMessage(off, "announcement", 0, "app")).toBe(true);
+    expect(wantsMessage(off, "submission_receipt", 1, "app")).toBe(true);
+    expect(wantsMessage(off, "enrollment_link", 1, "app")).toBe(true);
   });
 });

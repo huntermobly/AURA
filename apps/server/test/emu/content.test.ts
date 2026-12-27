@@ -1,14 +1,12 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { COL } from "@hackos/shared";
 import { remindDueTasks } from "../../src/admin/ops/routes.js";
 import { updateSeenCounts } from "../../src/admin/announcements/announcements.js";
 import { releaseDueProblems } from "../../src/admin/problems/problems.js";
-import { setAiGenerator } from "../../src/core/ai.js";
 import { col, eventRef } from "../../src/core/events.js";
 import { db } from "../../src/core/firebase.js";
 import { issueFoodPass } from "../../src/core/foodpass.js";
-import { sentPushes } from "../../src/core/push.js";
 import { api, auditFor, bearer, eventBody, resetEmulators, tokenFor } from "./helpers.js";
 
 // D16 schedule, D17 problems, D18 announcements, D19 outbox, D21 volunteer ops.
@@ -35,8 +33,6 @@ beforeAll(async () => {
   }
   await col(E, "participants").doc("gone").set({ name: "gone", track: "AI", roomId: "r1", mergedInto: "a1", status: "rejected", registeredAt: Timestamp.now(), rosterVersion: 1 });
 });
-
-afterAll(() => setAiGenerator(null));
 
 describe("D16: schedule", () => {
   let id: string;
@@ -88,7 +84,6 @@ describe("D17: problem statements", () => {
     expect(await releaseDueProblems(E, Timestamp.fromMillis(releaseAt.getTime() + 1000))).toBe(1);
     expect((await col(E, "problems").doc(res.body.id).get()).get("released")).toBe(true);
     expect((await outboxWhere("problem_released")).map((m) => m.to.uid).sort()).toEqual(["f1", "f2"]);
-    expect(sentPushes.some((p) => p.topic === "track_FinTech")).toBe(true);
     expect(await releaseDueProblems(E, Timestamp.fromMillis(releaseAt.getTime() + 5000))).toBe(0); // once
   });
 
@@ -109,7 +104,6 @@ describe("D18: announcements", () => {
     const msgs = (await outboxWhere("announcement")).filter((m) => m.vars.title === "Pizza in r2");
     expect(msgs.map((m) => m.to.uid).sort()).toEqual(["f1", "f2"]);
     expect(msgs.every((m) => m.priority === 1)).toBe(true);
-    expect(sentPushes.some((p) => p.topic === "room_r2" && p.title === "Pizza in r2")).toBe(true);
   });
 
   it("an emergency goes to everyone at priority 0", async () => {
@@ -120,16 +114,6 @@ describe("D18: announcements", () => {
     expect(msgs).toHaveLength(5);
     expect(msgs.every((m) => m.priority === 0)).toBe(true);
     expect(await auditFor(E, "announcement.emergency")).toHaveLength(1);
-  });
-
-  it("drafts an announcement from notes with AI", async () => {
-    setAiGenerator(async (prompt) => {
-      expect(prompt).toContain("lunch moved to 2pm");
-      return '```json\n{"title":"Lunch moved to 2 PM","body":"Lunch is now at 2 PM in the cafeteria."}\n```';
-    });
-    const res = await api().post(`/api/admin/events/${E}/announcements/ai-draft`).set(bearer(org)).send({ notes: "lunch moved to 2pm, cafeteria" });
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ title: "Lunch moved to 2 PM", body: "Lunch is now at 2 PM in the cafeteria." });
   });
 
   it("keeps seenCount up to date", async () => {
@@ -143,9 +127,8 @@ describe("D18: announcements", () => {
 });
 
 describe("D19: outbox dashboard", () => {
-  it("shows queued messages while there's no worker yet", async () => {
+  it("counts messages by status", async () => {
     const res = await api().get(`/api/admin/events/${E}/outbox/status`).set(bearer(org));
-    expect(res.body.connection).toMatchObject({ state: "disconnected", waitingForWorker: true });
     expect(res.body.counts.queued).toBeGreaterThan(10);
     expect(res.body.counts.sent).toBe(0);
   });
@@ -156,7 +139,7 @@ describe("D19: outbox dashboard", () => {
     expect(page.body.next).toBeTruthy();
 
     const failed = page.body.items[0].id;
-    await db.collection(COL.outbox).doc(failed).update({ status: "failed", attempts: 5, lastError: "number not on WhatsApp" });
+    await db.collection(COL.outbox).doc(failed).update({ status: "failed", attempts: 5, lastError: "Recipient not found" });
     const fails = await api().get(`/api/admin/events/${E}/outbox/messages?status=failed`).set(bearer(org));
     expect(fails.body.items.map((m: { id: string }) => m.id)).toEqual([failed]);
 
@@ -172,7 +155,7 @@ describe("D19: outbox dashboard", () => {
     const ids = all.body.items.map((t: { id: string }) => t.id);
     for (const t of ["announcement", "schedule_changed", "problem_released", "checkin_welcome", "enrollment_link"]) expect(ids).toContain(t);
 
-    await api().put("/api/admin/templates/announcement").set(bearer(org)).send({ channel: "whatsapp", body: "📢 {{title}}: {{body}}" });
+    await api().put("/api/admin/templates/announcement").set(bearer(org)).send({ channel: "app", body: "📢 {{title}}: {{body}}" });
     expect((await api().post("/api/admin/templates/defaults").set(bearer(org))).body.created).toBe(0);
     expect((await db.collection(COL.templates).doc("announcement").get()).get("body")).toBe("📢 {{title}}: {{body}}");
   });

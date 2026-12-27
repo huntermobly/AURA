@@ -50,8 +50,8 @@ beforeAll(async () => {
     await setDoc(doc(db, `events/${E}/teams/t1`), { memberUids: ["p1"] });
     await setDoc(doc(db, `events/${E}/teams/t2`), { memberUids: ["p2"] });
     await setDoc(doc(db, `events/${E}/judgeAssignments/judge1`), { teamIds: ["t1"] });
-    await setDoc(doc(db, `events/${E}/submissions/t1`), { repoUrl: "x" });
-    await setDoc(doc(db, `events/${E}/submissions/t2`), { repoUrl: "y" });
+    await setDoc(doc(db, `events/${E}/submissions/t1`), { repo: "x" });
+    await setDoc(doc(db, `events/${E}/submissions/t2`), { repo: "y" });
     await setDoc(doc(db, `events/${E}/scores/judge1_t1`), { total: 1 });
     await setDoc(doc(db, `events/${E}/scores/judge2_t1`), { total: 2 });
     await setDoc(doc(db, `events/${E}/stats/live`), { registrations: 1 });

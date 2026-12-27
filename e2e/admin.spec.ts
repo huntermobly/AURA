@@ -21,7 +21,7 @@ const ORGANIZER_PAGES: [string, string][] = [
   ["/schedule", "Schedule"],
   ["/problems", "Problem statements"],
   ["/announcements", "Announcements"],
-  ["/whatsapp", "WhatsApp"],
+  ["/messages", "Messages"],
   ["/mentors", "Mentors"],
   ["/operations", "Volunteer ops"],
   ["/judging", "Judging setup"],
@@ -44,11 +44,9 @@ function watch(page: Page) {
 
 async function signIn(page: Page, email: string) {
   await page.goto("/");
-  await page.getByText("Development only").click();
-  const dev = page.locator(".dev-login");
-  await dev.getByLabel("Account email").fill(email);
-  await dev.getByLabel("Password").fill(PASSWORD);
-  await dev.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 test("A2: each role lands on its own home screen and only sees its own menu", async ({ browser }) => {
@@ -86,7 +84,7 @@ test("every organizer screen loads without errors", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test("organizer flows: rubric weights, AI-free announcement preview, judge scoring view", async ({ page }) => {
+test("organizer flows: rubric weights, announcement preview, judge scoring view", async ({ page }) => {
   const problems = watch(page);
   await signIn(page, "organizer1@hackos.test");
   await expect(page).toHaveURL(/\/dashboard$/);

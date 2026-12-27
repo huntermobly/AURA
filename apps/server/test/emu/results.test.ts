@@ -4,7 +4,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { COL } from "@hackos/shared";
 import { resetEmulators as wipe, seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
 import { escalateOverdueComplaints, markOverdueRewards } from "../../src/admin/rewards/rewards.js";
-import { env } from "../../src/core/env.js";
 import { col } from "../../src/core/events.js";
 import { db } from "../../src/core/firebase.js";
 import { api, auditFor, bearer, outboxFor, resetEmulators, tokenFor } from "./helpers.js";
@@ -21,7 +20,7 @@ const uidOf = (role: string, i = 0) => s.staff.filter((x) => x.role === role)[i]
 
 beforeAll(async () => {
   await resetEmulators();
-  await wipe(env.projectId);
+  await wipe();
   s = await seed();
   E = s.eventId;
   orgUid = uidOf("organizer");
@@ -196,9 +195,14 @@ describe("D26: RewardLink, complaints, ratings", () => {
     expect((await api().post(`${r}/status`).set(bearer(org)).send({ status: "delivered" })).body.message).toMatch(/proof/);
 
     expect((await api().post(`${r}/proof`).set(bearer(org)).send({ proofUrl: "https://evil.example/x.png" })).status).toBe(400);
-    const sign = await api().post(`/api/admin/events/${E}/uploads/sign`).set(bearer(org)).send({ folder: "reward-proofs" });
-    expect(sign.body).toMatchObject({ folder: `hackos/${E}/reward-proofs`, signature: expect.stringMatching(/^[0-9a-f]{40}$/) });
-    const proofUrl = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/v1/proof.png`;
+    const upload = await api()
+      .post(`/api/admin/events/${E}/uploads/reward-proofs?name=proof.png`)
+      .set(bearer(org))
+      .set("Content-Type", "application/octet-stream")
+      .send(Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"));
+    expect(upload.status).toBe(201);
+    const proofUrl = upload.body.url as string;
+    expect(proofUrl).toMatch(new RegExp(`^http://localhost:3000/uploads/${E}/reward-proofs/[\\w-]+\\.png$`));
     expect((await api().post(`${r}/proof`).set(bearer(org)).send({ proofUrl })).status).toBe(200);
     expect((await api().post(`${r}/status`).set(bearer(org)).send({ status: "delivered", note: "Bank transfer done" })).status).toBe(200);
     const reward = (await col(E, "rewards").doc("reward_1").get()).data()!;
@@ -254,7 +258,7 @@ describe("D28: analytics", () => {
     expect(a.funnel.map((f: { count: number }) => f.count)).toEqual([...a.funnel.map((f: { count: number }) => f.count)].sort((x: number, y: number) => y - x));
     expect(a.attendanceBySlot).toHaveLength(6);
     expect(a.noShowRate).toBeGreaterThan(0.9); // only one person checked in
-    expect(a.whatsappDeliveryRate).toBe(0); // nothing sent until the worker exists
+    expect(a.messageDeliveryRate).toBe(0); // the delivery worker does not run in tests
     expect(a.averageJudgeSpread).toBeGreaterThan(0);
     expect(a.ratings.count).toBe(20);
     expect(Object.keys(a.ratings.averages)).toEqual(["organization", "mentors", "judging", "comms", "infra", "rewards"]);

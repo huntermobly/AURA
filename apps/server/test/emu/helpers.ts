@@ -1,7 +1,7 @@
 import request from "supertest";
 import { COL } from "@hackos/shared";
 import { createApp } from "../../src/app.js";
-import { env } from "../../src/core/env.js";
+import { config } from "../../src/core/config.js";
 import { auth, db } from "../../src/core/firebase.js";
 import { stats } from "../../src/core/stats.js";
 
@@ -10,10 +10,10 @@ export const api = () => request(createApp());
 /** Wipes Firestore and Auth in the emulators. */
 export async function resetEmulators() {
   await fetch(
-    `http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${env.projectId}/databases/(default)/documents`,
+    `http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${config.projectId}/databases/(default)/documents`,
     { method: "DELETE" },
   );
-  await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${env.projectId}/accounts`, {
+  await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${config.projectId}/accounts`, {
     method: "DELETE",
   });
   stats.stop();

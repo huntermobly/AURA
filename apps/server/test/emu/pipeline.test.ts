@@ -1,13 +1,13 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
 import { COL, DOC } from "@hackos/shared";
+import { isLocalUploadUrl } from "@hackos/shared/local";
 import { b64u, verifyCredential, verifyDeviceResponse, challengeMessage, utf8 } from "@hackos/shared/crypto";
 import { resetEmulators as wipe, seed, type SeedSummary } from "../../../../scripts/lib/seed-data.js";
 import { rebalanceDueSlots } from "../../src/admin/allotment/allotment.service.js";
 import { completeEnrollment, enrollWithToken } from "../../src/admin/digital-id/credentials.js";
 import { runEligibility } from "../../src/admin/eligibility/engine.js";
 import { detectDuplicates } from "../../src/admin/registrations/duplicates.js";
-import { env } from "../../src/core/env.js";
 import { col } from "../../src/core/events.js";
 import { db } from "../../src/core/firebase.js";
 import { stats } from "../../src/core/stats.js";
@@ -23,7 +23,7 @@ let vol: string;
 
 beforeAll(async () => {
   await resetEmulators();
-  await wipe(env.projectId);
+  await wipe();
   s = await seed();
   E = s.eventId;
   org = await tokenFor(s.staff.find((x) => x.role === "organizer")!.uid, { role: "organizer", eventId: E });
@@ -41,10 +41,7 @@ describe("D7: seed", () => {
     expect(await count(`events/${E}/slots`)).toBe(6);
     expect(await count(`events/${E}/submissions`)).toBe(10);
     const roles = s.staff.reduce<Record<string, number>>((m, x) => ({ ...m, [x.role]: (m[x.role] ?? 0) + 1 }), {});
-    // Plus the super admin from SUPERADMIN_EMAIL, when it's set.
-    const { superadmin, ...eventStaff } = roles;
-    expect(eventStaff).toEqual({ organizer: 1, mentor: 5, judge: 5, volunteer: 10 });
-    expect(superadmin ?? 0).toBe(process.env.SUPERADMIN_EMAIL ? 1 : 0);
+    expect(roles).toEqual({ superadmin: 1, organizer: 1, mentor: 5, judge: 5, volunteer: 10 });
     const rubric = await db.doc(DOC.rubric(E)).get();
     expect(rubric.get("criteria").reduce((t: number, c: { weight: number }) => t + c.weight, 0)).toBe(100);
   });
@@ -343,6 +340,9 @@ describe("D12: rebalance seats late arrivals with their team", () => {
     // Seeded IDs only; the merge test above added "early" by hand, without a profile.
     const seeded = roster.body.participants.filter((p: { participantId: string }) => /^p\d{3}$/.test(p.participantId));
     expect(seeded.length).toBeGreaterThan(190);
-    expect(seeded.every((p: { photoUrl: string }) => p.photoUrl?.startsWith("https://"))).toBe(true);
+    expect(seeded.every((p: { photoUrl: string }) => isLocalUploadUrl(p.photoUrl))).toBe(true);
+    const photo = await api().get(new URL(seeded[0].photoUrl).pathname);
+    expect(photo.status).toBe(200);
+    expect(photo.headers["content-type"]).toContain("image/svg+xml");
   });
 });

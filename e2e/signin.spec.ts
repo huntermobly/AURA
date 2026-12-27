@@ -1,21 +1,23 @@
 import { expect, test } from "@playwright/test";
 
-// Sign-in paths in local development (emulators): Google picker and email link.
+// Staff sign-in: email and password, or a sign-in link shown on the page.
 
-test("Google sign-in: the emulator lists seeded accounts and signs in with their role", async ({ page, context }) => {
+test("password sign-in refuses a wrong password and opens the role's home screen with the right one", async ({ page }) => {
   await page.goto("/");
-  const [popup] = await Promise.all([context.waitForEvent("page"), page.getByRole("button", { name: /Continue with Google/ }).click()]);
-  await popup.waitForLoadState();
-  await expect(popup.getByText("organizer1@hackos.test")).toBeVisible();
-  await popup.getByText("organizer1@hackos.test").click();
+  await page.getByLabel("Email address").fill("organizer1@hackos.test");
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator(".notice")).toBeVisible();
+  await page.getByLabel("Password").fill("hackos-dev-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(page.locator(".account small")).toHaveText("organizer");
 });
 
-test("email link sign-in works locally via the emulator's link", async ({ page }) => {
+test("the sign-in link is shown on the page and signs in", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Email address").fill("judge1@hackos.test");
-  await page.getByRole("button", { name: /Send sign-in link/ }).click();
-  await page.getByRole("link", { name: /Open sign-in link/ }).click();
+  await page.getByRole("button", { name: /Get a sign-in link/ }).click();
+  await page.getByRole("link", { name: /Open the sign-in link/ }).click();
   await expect(page).toHaveURL(/\/judge$/, { timeout: 20_000 });
 });

@@ -7,10 +7,6 @@ export default defineConfig({
     exclude: ["test/emu/**", "**/node_modules/**"],
     env: {
       NODE_ENV: "test",
-      JOBS_DISABLED: "true",
-      FIREBASE_PROJECT_ID: "hackos-unit-test",
-      DATA_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-      HASH_KEY: "unit-test-hash-key",
     },
   },
 });
