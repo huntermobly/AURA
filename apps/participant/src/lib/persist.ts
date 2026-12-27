@@ -42,9 +42,11 @@ export const persistOptions = {
   },
 }
 
+/** The sign-in page still shows these. They belong to nobody. */
+const PUBLIC = ['public-event', 'test-login']
+
 export function clearSavedData() {
-  // The event itself is public and still shown on the sign-in page.
-  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'public-event' })
+  queryClient.removeQueries({ predicate: (q) => !PUBLIC.includes(q.queryKey[0] as string) })
   try {
     storage?.removeItem(CACHE_KEY)
   } catch {

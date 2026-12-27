@@ -55,6 +55,10 @@ describe("signing in", () => {
     expect((await password({ app: "participant", email: "new@student.test", password: "other-password" })).status).toBe(401);
   });
 
+  it("shows no test login without demo data", async () => {
+    expect((await api().get("/api/auth/test-login")).body).toEqual({ password: null });
+  });
+
   it("refuses short passwords and unknown events", async () => {
     expect((await register({ email: "x@student.test", password: "short" })).status).toBe(400);
     expect((await register({ email: "x@student.test", eventId: "no-such-event" })).status).toBe(404);

@@ -17,6 +17,7 @@ students can't sign in to the admin app.
 |---|---|---|---|
 | POST | `/api/auth/password` | `{ app, email, password }` | `{ token }` |
 | POST | `/api/auth/register` | `{ email, password, eventId }` | `201 { token }`. Makes a student account. An imported student who has no password yet makes one here. |
+| GET | `/api/auth/test-login` | | `{ password }` of the demo accounts, for the sign-in pages. `null` when no demo data is loaded. |
 | GET | `/api/auth/me` | | `{ uid, name, email, role, eventId }` |
 | POST | `/api/auth/logout` | | `204` |
 

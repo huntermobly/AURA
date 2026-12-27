@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Admin portal in a real browser against the demo data.
 
-const PASSWORD = "aura-dev-123";
-
 const ORGANIZER_PAGES: [string, string][] = [
   ["/dashboard", "Live dashboard"],
   ["/event", "Event setup"],
@@ -40,10 +38,10 @@ function watch(page: Page) {
   return problems;
 }
 
+/** Signs in with one of the test logins on the page. */
 async function signIn(page: Page, email: string) {
   await page.goto("/");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: new RegExp(email) }).click();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 

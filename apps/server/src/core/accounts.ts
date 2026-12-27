@@ -98,3 +98,16 @@ export async function removeExpired(now = Timestamp.now()) {
   for (const s of (await sessions().where("expiresAt", "<", now).get()).docs) batch.delete(s.ref);
   await batch.commit();
 }
+
+// The demo accounts share one password. `pnpm seed` makes a new one every time and
+// the sign-in pages show it, so this is the only password stored as it is.
+const testLogin = () => db.collection("testLogins").doc("demo");
+
+export async function makeTestPassword(): Promise<string> {
+  const password = `test-${randomBytes(4).toString("hex")}`;
+  await testLogin().set({ password });
+  return password;
+}
+
+/** Null when no demo data is loaded. */
+export const testPassword = async (): Promise<string | null> => (await testLogin().get()).get("password") ?? null;

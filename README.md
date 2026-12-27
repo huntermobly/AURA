@@ -37,7 +37,7 @@ All of them accept connections from this computer only.
 
 Everyone signs in with an email address and a password. Staff use the admin app, http://localhost:5173, and students the student app, http://localhost:5174.
 
-These test accounts exist only in the demo data on your computer. Both sign-in pages show them too. The password of all of them is `aura-dev-123`.
+These test accounts exist only in the demo data on your computer. They share one password: `pnpm seed` makes a new one every time and prints it, and both sign-in pages show it.
 
 | Who | App | Email |
 |---|---|---|
@@ -82,7 +82,7 @@ GitHub runs the lint, type, unit, database and build checks on every push.
 
 ## Rules
 
-- Keep it offline: no API keys, no `.env` files, no calls to other computers. Addresses and settings are in `packages/shared/src/local.ts`.
+- Keep it offline: no API keys, passwords or `.env` files, and no calls to other computers. Addresses and settings are in `packages/shared/src/local.ts`.
 - Never commit `apps/server/data/`: it holds the database, uploads and keys.
 - A new column goes into `schema.sql` and `packages/shared/src/schemas.ts`. The database refuses columns it doesn't know.
 

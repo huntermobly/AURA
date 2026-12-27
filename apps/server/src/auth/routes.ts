@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { PasswordLoginBody, RegisterBody, type SignInApp } from "@aura/shared";
-import { endSession, findAccount, hashPassword, passwordMatches, saveAccount, startSession } from "../core/accounts.js";
+import { endSession, findAccount, hashPassword, passwordMatches, saveAccount, startSession, testPassword } from "../core/accounts.js";
 import { bearer, requireAuth } from "../core/auth.js";
 import type { DocumentSnapshot } from "../core/db.js";
 import { getEvent } from "../core/events.js";
@@ -40,6 +40,11 @@ authRouter.post("/register", strictLimiter, async (req, res) => {
   if (account?.get("passwordHash")) throw new HttpError(409, "ACCOUNT_EXISTS", "This email already has an account. Sign in instead.");
   const uid = await saveAccount(b.email, { role: "participant", eventId: b.eventId, passwordHash });
   res.status(201).json({ token: await startSession(uid) });
+});
+
+/** The password of the demo accounts, for the sign-in pages. */
+authRouter.get("/test-login", async (_req, res) => {
+  res.json({ password: await testPassword() });
 });
 
 authRouter.get("/me", requireAuth, (req, res) => {

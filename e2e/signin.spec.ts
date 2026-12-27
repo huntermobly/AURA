@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_LOGINS } from "../packages/shared/src/local";
 
 // Staff sign-in with email and password.
 
@@ -9,7 +8,7 @@ test("password sign-in refuses a wrong password and opens the role's home screen
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.locator(".notice")).toBeVisible();
-  await page.getByLabel("Password").fill(DEMO_LOGINS.password);
+  await page.getByLabel("Password").fill(await page.locator(".test-logins code").innerText());
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await expect(page.locator(".account small")).toHaveText("organizer");
@@ -25,8 +24,7 @@ test("a test login on the page fills in the form", async ({ page }) => {
 test("someone added on the Staff page signs in with the password they were given", async ({ page }) => {
   const email = `judge.${Date.now()}@aura.test`;
   await page.goto("/");
-  await page.getByLabel("Email address").fill("organizer1@aura.test");
-  await page.getByLabel("Password").fill(DEMO_LOGINS.password);
+  await page.getByRole("button", { name: /organizer1@aura.test/ }).click();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
   await page.goto("/staff");

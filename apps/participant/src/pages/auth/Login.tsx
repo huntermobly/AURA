@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { DEMO_LOGINS, PASSWORD_MIN } from '@aura/shared/local'
 import { AuthLayout } from '../../components/layout/AuthLayout'
 import { Field, Input } from '../../components/ui/Form'
 import { InfoNote } from '../../components/ui/Preview'
 import { useSession } from '../../lib/session'
-import { errorText } from '../../lib/api'
+import { authApi, errorText } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { tr } from '../../i18n/strings'
 
@@ -17,6 +18,9 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const signup = mode === 'signup'
+  // Only the demo data has a test account; `pnpm seed` makes its password.
+  const testLogin = useQuery({ queryKey: ['test-login'], queryFn: () => authApi<{ password: string | null }>('/test-login'), enabled: !signup })
+  const testPassword = testLogin.data?.password
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -48,11 +52,11 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
       </form>
       {signup ? (
         <div className="mt-6"><InfoNote icon={<ShieldCheck size={15} />}>{tr("One account per email. If you registered before, use the same email.")}</InfoNote></div>
-      ) : (
-        <button type="button" onClick={() => { setEmail(DEMO_LOGINS.student); setPassword(DEMO_LOGINS.password) }} className="mt-6 block w-full rounded-2xl bg-brand-50 p-4 text-left text-sm text-ink-2">
+      ) : testPassword && (
+        <button type="button" onClick={() => { setEmail(DEMO_LOGINS.student); setPassword(testPassword) }} className="mt-6 block w-full rounded-2xl bg-brand-50 p-4 text-left text-sm text-ink-2">
           <b className="text-ink">{tr("Test login")}</b> · {tr("Click to fill it in")}
           <span className="mt-1.5 block">{tr("Email")}: <b className="text-ink">{DEMO_LOGINS.student}</b></span>
-          <span className="block">{tr("Password")}: <b className="text-ink">{DEMO_LOGINS.password}</b></span>
+          <span className="block">{tr("Password")}: <b className="text-ink">{testPassword}</b></span>
         </button>
       )}
       <p className="mt-8 text-center text-sm text-muted">

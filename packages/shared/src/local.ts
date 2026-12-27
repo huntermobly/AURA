@@ -12,9 +12,8 @@ export const LOCAL = {
   eventCode: "HACK26",
 } as const;
 
-/** The made-up accounts that `pnpm seed` creates. Both sign-in pages show them for testing. */
+/** The made-up accounts that `pnpm seed` creates. Both sign-in pages show them, with the password it made for them. */
 export const DEMO_LOGINS = {
-  password: "aura-dev-123",
   student: "participant@aura.test",
   staff: [
     { role: "Super admin", email: "superadmin@aura.test" },

@@ -31,12 +31,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     refetchInterval: (q) => (q.state.status === "error" ? 3_000 : false),
   });
 
-  // Nobody sees what the last person's screens loaded.
+  // Nobody sees what the last person's screens loaded. The test login on the
+  // sign-in page belongs to nobody, so it stays.
   const last = useRef(token);
   useEffect(() => {
     if (last.current === token) return;
     last.current = token;
-    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "test-login" });
   }, [token, qc]);
 
   const signOut = useCallback(async () => {

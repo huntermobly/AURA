@@ -44,7 +44,8 @@ describe("D7: seed", () => {
   });
 
   it("every test login shown on the sign-in pages works", async () => {
-    const signIn = (app: string, email: string) => api().post("/api/auth/password").send({ app, email, password: DEMO_LOGINS.password });
+    const { password } = (await api().get("/api/auth/test-login")).body;
+    const signIn = (app: string, email: string) => api().post("/api/auth/password").send({ app, email, password });
     for (const { role, email } of DEMO_LOGINS.staff) expect((await signIn("admin", email)).status, role).toBe(200);
     expect((await signIn("participant", DEMO_LOGINS.student)).status).toBe(200);
   });

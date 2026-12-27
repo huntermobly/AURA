@@ -37,7 +37,7 @@ Firebase, sign-in links, volunteer PINs, phone numbers and phone sign-in, digita
 
 | Check | What it covers |
 |---|---|
-| `pnpm test` | Encryption, passwords, message rules, name matching, menus, form rules, the student app's sign-in token, and that every text has a Hindi version |
+| `pnpm test` | Encryption, passwords, message rules, name matching, menus, form rules, the test logins on the sign-in pages, the student app's sign-in token, and that every text has a Hindi version |
 | `pnpm test:db` | The whole API with the SQL database: sign-in, roles, and the rules of every feature above |
 | `pnpm test:e2e` | Both apps in a real browser: sign-in, every page, the menus of each role, and a volunteer checking someone in by name |
 | `pnpm load` | 300 students using the app at once |
@@ -48,6 +48,6 @@ GitHub runs all of them except the browser and load tests on every push.
 
 - It runs on one computer, and only that computer can open it. Other people can't connect from their own devices.
 - An imported student has no password until they choose **Create an account**. Until then, anyone at this computer who knows the email address can do that for them.
-- Both sign-in pages show the test accounts, which only exist in the demo data.
+- Both sign-in pages show the test accounts and their password. They only exist in the demo data.
 - Messages appear inside the apps only. Nothing is sent by email or to a phone.
 - The Hindi texts were not checked by a native speaker.

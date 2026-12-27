@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Gauge, Gavel, UsersRound } from "lucide-react";
 import { DEMO_LOGINS } from "@aura/shared/local";
 import { authApi } from "../api/client";
@@ -21,6 +22,14 @@ export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  // Only the demo data has test accounts; `pnpm seed` makes their password.
+  const testLogin = useQuery({
+    queryKey: ["test-login"],
+    queryFn: () => authApi<{ password: string | null }>("/test-login"),
+    // The page can open before the server has started.
+    refetchInterval: (q) => (q.state.status === "error" ? 3_000 : false),
+  });
+  const testPassword = testLogin.data?.password;
 
   const signIn = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,25 +93,27 @@ export function Login() {
           </button>
         </form>
 
-        <div className="test-logins">
-          <b>Test logins</b>
-          <p>
-            The password for all of them is <code>{DEMO_LOGINS.password}</code>. Click one to fill it in.
-          </p>
-          {DEMO_LOGINS.staff.map((s) => (
-            <button
-              key={s.email}
-              type="button"
-              onClick={() => {
-                setEmail(s.email);
-                setPassword(DEMO_LOGINS.password);
-              }}
-            >
-              <span>{s.role}</span>
-              {s.email}
-            </button>
-          ))}
-        </div>
+        {testPassword && (
+          <div className="test-logins">
+            <b>Test logins</b>
+            <p>
+              The password for all of them is <code>{testPassword}</code>. Click one to fill it in.
+            </p>
+            {DEMO_LOGINS.staff.map((s) => (
+              <button
+                key={s.email}
+                type="button"
+                onClick={() => {
+                  setEmail(s.email);
+                  setPassword(testPassword);
+                }}
+              >
+                <span>{s.role}</span>
+                {s.email}
+              </button>
+            ))}
+          </div>
+        )}
 
         <p className="login-foot">Forgot your password? Ask an organizer to set a new one.</p>
       </div>

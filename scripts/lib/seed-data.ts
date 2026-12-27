@@ -1,6 +1,6 @@
 import { COL, DOC, eventPath } from "@aura/shared";
 import { FieldValue, Timestamp, db, type DocumentReference, type WriteBatch } from "../../apps/server/src/core/db.js";
-import { emailFields, hashPassword } from "../../apps/server/src/core/accounts.js";
+import { emailFields, hashPassword, makeTestPassword } from "../../apps/server/src/core/accounts.js";
 import { hashEmail } from "../../apps/server/src/core/crypto.js";
 import { DEMO_LOGINS, LOCAL } from "@aura/shared/local";
 import { stats } from "../../apps/server/src/core/stats.js";
@@ -13,13 +13,12 @@ import { seedExtras } from "./seed-extras.js";
 // 6 arrival slots, 5 mentors, 5 judges, 10 volunteers, a rubric and sample
 // submissions with a small deck each. Pictures and decks are made here, so it
 // needs no internet. Deterministic: the same seed number always produces the
-// same data.
+// same data. Only the password of the test accounts is new every time.
 
 export const SEED_EVENT_CODE = LOCAL.eventCode;
 export const SUPERADMIN_EMAIL = "superadmin@aura.test";
 
 export const DEMO_STUDENT_EMAIL = DEMO_LOGINS.student;
-const PASSWORD = DEMO_LOGINS.password;
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number) {
@@ -197,7 +196,8 @@ function account(w: WriteBatch, uid: string, email: string, data: Record<string,
 
 export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<SeedSummary> {
   const r = rng(opts.seed ?? 2026);
-  const passwordHash = await hashPassword(PASSWORD);
+  const password = await makeTestPassword();
+  const passwordHash = await hashPassword(password);
   const now = opts.now ?? new Date();
   const day = 24 * 60 * 60_000;
   const at = (ms: number) => Timestamp.fromMillis(now.getTime() + ms);
@@ -508,7 +508,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
     plantedDuplicates,
     ineligible,
     staff,
-    password: PASSWORD,
+    password,
     harshJudge,
   };
 }
