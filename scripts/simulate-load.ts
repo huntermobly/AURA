@@ -1,10 +1,7 @@
-import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { db } from "../apps/server/src/core/firebase.js";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Load simulation only runs against FIRESTORE_EMULATOR_HOST");
-const projectId = process.env.FIREBASE_PROJECT_ID ?? "hackos-demo";
 const eventId = process.argv[2] ?? "demo";
-const db = getFirestore(initializeApp({ projectId }, "load-simulation"));
 const event = db.collection("events").doc(eventId);
 const writer = db.bulkWriter();
 for (let i = 0; i < 300; i++) {
@@ -14,4 +11,4 @@ for (let i = 0; i < 300; i++) {
 }
 await writer.close();
 await event.set({ loadSimulation: { participants: 300, writes: 600, estimatedReads: { registration: 4, slotBooking: 3, submission: 4 }, at: FieldValue.serverTimestamp() } }, { merge: true });
-console.log(JSON.stringify({ participants: 300, writes: 600, withinSparkDailyWrites: true }, null, 2));
+console.log(JSON.stringify({ participants: 300, writes: 600 }, null, 2));

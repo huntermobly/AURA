@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "keys": "tsx gen-organizer-keys.ts",
     "superadmin": "tsx bootstrap-superadmin.ts",
     "seed": "tsx seed.ts",
     "simulate": "tsx simulate-participant.ts",

@@ -1,17 +1,17 @@
-// Makes SUPERADMIN_EMAIL (apps/server/.env) the super admin (plan D5).
-// Creates the Auth account if it doesn't exist yet. Run it once per environment.
+// Makes an account the super admin (plan D5) in the local database.
+// Creates the account if it doesn't exist yet. `pnpm seed` already makes one:
+// superadmin@hackos.test.
 //
-// Usage: pnpm superadmin [email] [password]
+// Usage: pnpm superadmin <email> [password]
 
 import { COL } from "@hackos/shared";
 import { encrypt, hashEmail } from "../apps/server/src/core/crypto.js";
-import { env } from "../apps/server/src/core/env.js";
 import { auth, db } from "../apps/server/src/core/firebase.js";
 
-const email = process.argv[2] ?? process.env.SUPERADMIN_EMAIL;
+const email = process.argv[2];
 const password = process.argv[3];
 if (!email) {
-  console.error("Set SUPERADMIN_EMAIL in apps/server/.env or pass an email.");
+  console.error("Usage: pnpm superadmin <email> [password]");
   process.exit(1);
 }
 
@@ -34,7 +34,7 @@ await db.collection(COL.users).doc(user.uid).set(
   },
   { merge: true },
 );
-console.log(`${email} is now super admin (uid ${user.uid}) on ${env.usingEmulators ? "the emulators" : env.projectId}.`);
+console.log(`${email} is now super admin (uid ${user.uid}).`);
 if (password) console.log("The requested email/password login was set.");
 console.log("Sign out and back in for the role to show up in the ID token.");
 process.exit(0);

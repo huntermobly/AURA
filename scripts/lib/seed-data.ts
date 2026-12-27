@@ -8,24 +8,23 @@ import {
   normalizeEmail,
   normalizePhone,
 } from "../../apps/server/src/core/crypto.js";
+import { LOCAL } from "@hackos/shared/local";
 import { auth, db } from "../../apps/server/src/core/firebase.js";
 import { stats } from "../../apps/server/src/core/stats.js";
+import { clearUploads, storeFile } from "../../apps/server/src/core/uploads.js";
+import { avatarSvg, deckPdf } from "./demo-files.js";
 import { seedExtras } from "./seed-extras.js";
 
 // Realistic seed data for the emulator (plan D7): 1 event, 200 participants
 // (with planted duplicates and ineligible people), 50 teams, 10 rooms,
 // 6 arrival slots, 5 mentors, 5 judges, 10 volunteers, a rubric and sample
-// submissions pointing at real public GitHub repos. Deterministic: the same
-// seed number always produces the same data.
+// submissions with a small deck each. Pictures and decks are made here, so it
+// needs no internet. Deterministic: the same seed number always produces the
+// same data.
 
-export const SEED_EVENT_CODE = "HACK26";
+export const SEED_EVENT_CODE = LOCAL.eventCode;
+export const SUPERADMIN_EMAIL = "superadmin@hackos.test";
 
-/**
- * Mock profile photo: a generated initials avatar (200×200 PNG, ~5 KB), the size
- * the roster expects. Real photos come from Cloudinary uploads in Phase 2.
- */
-export const mockPhotoUrl = (name: string) =>
-  `https://api.dicebear.com/9.x/initials/png?seed=${encodeURIComponent(name)}&size=200`;
 const PASSWORD = "hackos-dev-123";
 
 /** Small deterministic PRNG (mulberry32). */
@@ -174,19 +173,8 @@ const TEAM_WORDS_2 = [
   "Labs",
 ] as const;
 
-// Small, well-known public repos (fast to fetch) for GitHub insights (D23).
-const PUBLIC_REPOS = [
-  "https://github.com/sindresorhus/is-online",
-  "https://github.com/tj/commander.js",
-  "https://github.com/chalk/chalk",
-  "https://github.com/expressjs/cors",
-  "https://github.com/lukeed/clsx",
-  "https://github.com/ai/nanoid",
-  "https://github.com/jshttp/http-errors",
-  "https://github.com/sindresorhus/ky",
-  "https://github.com/pillarjs/path-to-regexp",
-  "https://github.com/motdotla/dotenv",
-] as const;
+/** How many teams have already submitted. */
+const SUBMISSIONS = 10;
 
 export interface SeedSummary {
   eventId: string;
@@ -201,38 +189,22 @@ export interface SeedSummary {
   harshJudge: string;
 }
 
-/** Wipes the emulators. Refuses to touch a real project. */
-export async function resetEmulators(projectId: string) {
-  const fs = process.env.FIRESTORE_EMULATOR_HOST;
-  const au = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  if (!fs || !au) throw new Error("resetEmulators only runs against the emulators");
-  await fetch(`http://${fs}/emulator/v1/projects/${projectId}/databases/(default)/documents`, {
-    method: "DELETE",
-  });
-  await fetch(`http://${au}/emulator/v1/projects/${projectId}/accounts`, { method: "DELETE" });
+/** Wipes the local database, logins and uploaded files. */
+export async function resetEmulators() {
+  const { projectId, firestoreEmulator: fs, authEmulator: au } = LOCAL;
+  await fetch(`http://${fs.host}:${fs.port}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: "DELETE" });
+  await fetch(`http://${au.host}:${au.port}/emulator/v1/projects/${projectId}/accounts`, { method: "DELETE" });
+  await clearUploads();
 }
 
-/**
- * Gives a seeded account a Google identity too, so it shows up in the Auth
- * emulator's "Sign in with Google" picker (the emulator has no real Google).
- */
-async function linkGoogle(uid: string, email: string, displayName: string) {
-  const user = await auth.getUser(uid);
-  if (user.providerData.some((p) => p.providerId === "google.com")) return;
-  await auth.updateUser(uid, { providerToLink: { providerId: "google.com", uid: `google-${email}`, email, displayName } });
-}
-
-/** The super admin from SUPERADMIN_EMAIL, so the real owner can sign in locally with "Google". */
 async function superAdmin(w: BulkWriter) {
-  const email = process.env.SUPERADMIN_EMAIL;
-  if (!email) return null;
+  const email = SUPERADMIN_EMAIL;
   let user;
   try {
     user = await auth.getUserByEmail(email);
   } catch {
-    user = await auth.createUser({ email, password: PASSWORD, displayName: email.split("@")[0], emailVerified: true });
+    user = await auth.createUser({ email, password: PASSWORD, displayName: "Super Admin", emailVerified: true });
   }
-  await linkGoogle(user.uid, email, user.displayName ?? email);
   await auth.setCustomUserClaims(user.uid, { role: "superadmin", eventId: "*" });
   w.set(db.collection(COL.users).doc(user.uid), {
     name: user.displayName ?? email,
@@ -264,7 +236,6 @@ async function staffUser(
       emailVerified: true,
     });
   }
-  await linkGoogle(user.uid, email, name);
   await auth.setCustomUserClaims(user.uid, { role, eventId });
   w.set(db.collection(COL.users).doc(user.uid), {
     name,
@@ -487,6 +458,12 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   const teamSlots = teamSizes.map((_, t) => slotIds[t % slotIds.length]!);
   const registeredBase = now.getTime() - 20 * day;
 
+  const photoUrls = new Map(
+    await Promise.all(
+      all.map(async (p) => [p.uid, await storeFile(eventId, "photos", `${p.uid}.svg`, avatarSvg(p.name))] as const),
+    ),
+  );
+
   all.forEach((p, i) => {
     const email = sameEmailAs.has(p.uid)
       ? emailOf(all.find((x) => x.uid === sameEmailAs.get(p.uid))!)
@@ -509,7 +486,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
       city: p.city,
       skills,
       githubUsername: `${p.first}${p.last}${i}`.toLowerCase(),
-      photoUrl: mockPhotoUrl(p.name),
+      photoUrl: photoUrls.get(p.uid),
       role: "participant",
       eventId,
     });
@@ -556,16 +533,19 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   });
 
   // ---------- teams ----------
+  const teamName = (t: number) =>
+    `${TEAM_WORDS[t % TEAM_WORDS.length]} ${TEAM_WORDS_2[Math.floor(t / TEAM_WORDS.length) % TEAM_WORDS_2.length]}`;
+  const repoOf = (t: number) => teamName(t).toLowerCase().replace(/[^a-z0-9]+/g, "-");
   teamSizes.forEach((_, t) => {
     const members = all.filter((p) => p.teamIdx === t).map((p) => p.uid);
     w.set(db.collection(eventPath(eventId, "teams")).doc(teamIds[t]!), {
-      name: `${TEAM_WORDS[t % TEAM_WORDS.length]} ${TEAM_WORDS_2[Math.floor(t / TEAM_WORDS.length) % TEAM_WORDS_2.length]}`,
+      name: teamName(t),
       inviteCode: `T${String(t + 1).padStart(2, "0")}${r.int(1000, 9999)}`,
       leaderUid: members[0],
       memberUids: members,
       track: teamTracks[t],
       status: "forming",
-      repoUrl: t < PUBLIC_REPOS.length ? PUBLIC_REPOS[t] : undefined,
+      repo: t < SUBMISSIONS ? repoOf(t) : undefined,
     });
   });
 
@@ -582,11 +562,12 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
   });
   for (const { ref, doc } of slotDocs) w.set(ref, { ...doc, booked: booked.get(ref.id) ?? 0 });
 
-  PUBLIC_REPOS.forEach((repoUrl, t) => {
+  for (let t = 0; t < SUBMISSIONS; t++) {
     const teamId = teamIds[t]!;
+    const deck = deckPdf(teamName(t), [`Track: ${teamTracks[t]}`, "Problem, solution and demo", "Sample deck made by the seed script"]);
     const sub = {
-      repoUrl,
-      videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      repo: repoOf(t),
+      pptUrl: await storeFile(eventId, "submissions", `${teamId}.pdf`, deck),
       submittedAt: at(9 * day - 9 * 3600_000),
       version: 1,
       receiptId: `RCPT-${teamId.toUpperCase()}-1`,
@@ -596,7 +577,7 @@ export async function seed(opts: { seed?: number; now?: Date } = {}): Promise<Se
       db.collection(eventPath(eventId, "submissions")).doc(teamId).collection("versions").doc("1"),
       sub,
     );
-  });
+  }
 
   await w.close();
   const { harshJudge } = await seedExtras({
