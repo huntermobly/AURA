@@ -5,8 +5,8 @@ import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 import { AudienceCount, audienceText, useRoomsAndTeams } from "./Schedule";
 
-// Announcements composer (plan A17): audience picker, "Draft with AI", preview,
-// emergency toggle (with a confirmation), sent history with seen percentage.
+// Announcements composer (plan A17): audience picker, preview, emergency toggle
+// (with a confirmation), sent history with seen percentage.
 
 interface Sent extends Record<string, unknown> {
   id: string;
@@ -26,8 +26,6 @@ export function Announcements() {
   const history = useApi<{ items: Sent[] }>(base ? `${base}/announcements` : null, { refetchInterval: 60_000 });
   const { run, busy } = useAction();
   const [a, setA] = useState({ title: "", body: "", audience: { type: "all", ids: [] } as Audience, emergency: false });
-  const [notes, setNotes] = useState("");
-  const [tone, setTone] = useState<"friendly" | "formal" | "urgent">("friendly");
   const [confirm, setConfirm] = useState(false);
 
   const send = async () => {
@@ -37,29 +35,9 @@ export function Announcements() {
 
   return (
     <div>
-      <PageIntro eyebrow="EVENT DAY" title="Announcements" subtitle="Sent on WhatsApp and as a push notification. Emergencies jump the queue." />
+      <PageIntro eyebrow="EVENT DAY" title="Announcements" subtitle="Shown in the student app straight away. Emergencies jump the queue." />
       <div className="split-panels">
         <Panel title="Compose">
-          <Field label="Rough notes for AI (optional)">
-            <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="lunch moved to 2pm, cafeteria, bring ID" />
-          </Field>
-          <div className="inline-row">
-            <select value={tone} onChange={(e) => setTone(e.target.value as typeof tone)}>
-              <option value="friendly">Friendly</option>
-              <option value="formal">Formal</option>
-              <option value="urgent">Urgent</option>
-            </select>
-            <button
-              className="secondary"
-              disabled={busy || notes.trim().length < 3}
-              onClick={async () => {
-                const r = await run<{ title: string; body: string }>("POST", `${base}/announcements/ai-draft`, { notes, tone }, "Draft ready: check it before sending");
-                if (r) setA({ ...a, title: r.title, body: r.body });
-              }}
-            >
-              {busy ? "Drafting…" : "✨ Draft with AI"}
-            </button>
-          </div>
           <Field label="Title">
             <input value={a.title} maxLength={120} onChange={(e) => setA({ ...a, title: e.target.value })} />
           </Field>
@@ -115,7 +93,7 @@ export function Announcements() {
       {confirm && (
         <Confirm
           title="Send an emergency announcement?"
-          description={`It goes to ${audienceText(a.audience)} ahead of every other message, on WhatsApp and as a push notification.`}
+          description={`It goes to ${audienceText(a.audience)} ahead of every other message.`}
           confirmLabel="Send emergency"
           danger
           busy={busy}

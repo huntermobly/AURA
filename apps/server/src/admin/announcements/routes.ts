@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { AiDraftBody, AnnouncementBody } from "@hackos/shared";
+import { AnnouncementBody } from "@hackos/shared";
 import { resolveAudience } from "../../core/audience.js";
 import { eventIdOf, requireRole } from "../../core/auth.js";
 import { col } from "../../core/events.js";
 import { parseBody } from "../../core/validate.js";
-import { draftAnnouncement, sendAnnouncement } from "./announcements.js";
+import { sendAnnouncement } from "./announcements.js";
 
 // Announcements (plan D18). Mounted under /api/admin/events/:eventId.
 
@@ -28,9 +28,4 @@ announcementsRouter.post("/announcements", requireRole("organizer"), async (req,
 announcementsRouter.post("/announcements/preview-audience", requireRole("organizer"), async (req, res) => {
   const { audience } = parseBody(req, AnnouncementBody.pick({ audience: true }));
   res.json({ count: (await resolveAudience(eventIdOf(req), audience)).length });
-});
-
-announcementsRouter.post("/announcements/ai-draft", requireRole("organizer"), async (req, res) => {
-  const { notes, tone } = parseBody(req, AiDraftBody);
-  res.json(await draftAnnouncement(notes, tone));
 });
