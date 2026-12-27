@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Every account has one role and belongs to one event (plan 4.1).
+// Every account has one role and belongs to one event.
 export const ROLES = ["superadmin", "organizer", "volunteer", "mentor", "judge", "participant"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
@@ -9,7 +9,7 @@ export const STAFF_ROLES = ["organizer", "volunteer", "mentor", "judge"] as cons
 export const StaffRole = z.enum(STAFF_ROLES);
 export type StaffRole = z.infer<typeof StaffRole>;
 
-// Participant status flow (plan 4.3), in order.
+// Participant status flow, in order.
 export const PARTICIPANT_STATUSES = [
   "registered",
   "eligible",
@@ -48,7 +48,7 @@ export const ReplacementStatus = z.enum([
   "failed",
 ]);
 
-// Outbox (plan 4.4).
+// Outbox.
 /** Messages are shown inside the app; nothing is sent out of this computer. */
 export const Channel = z.enum(["app"]);
 export type Channel = z.infer<typeof Channel>;
@@ -63,7 +63,7 @@ export const AudienceType = z.enum(["all", "track", "room", "team", "role"]);
 export type AudienceType = z.infer<typeof AudienceType>;
 
 export const MentorSlotStatus = z.enum(["open", "booked", "done", "cancelled"]);
-/** Allowed reward status changes (plan D26). */
+/** Allowed reward status changes. */
 export const REWARD_TRANSITIONS: Record<string, readonly string[]> = {
   announced: ["verified", "disputed"],
   verified: ["processing", "disputed"],

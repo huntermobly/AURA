@@ -5,8 +5,8 @@ import { useEvent } from "../lib/event";
 import { errorMessage, useAction } from "../lib/hooks";
 import { fromLocalInput, label, toLocalInput } from "../lib/format";
 
-// Building blocks shared by the admin screens. Styles come from style.css (Aman's
-// design) and app.css.
+// Building blocks shared by the admin screens. Styles come from style.css and
+// app.css.
 
 export function PageIntro({ eyebrow, title, subtitle, actions }: { eyebrow: string; title: string; subtitle?: string; actions?: ReactNode }) {
   return (
@@ -135,7 +135,7 @@ export function Loader<T>({ query, children }: { query: { data?: T; isLoading: b
   return <>{children(query.data)}</>;
 }
 
-/** Every change that needs a reason goes through this (plan: "reason required"). */
+/** Every change that needs a reason goes through this. */
 export function ReasonDialog({ title, description, confirmLabel, onConfirm, onClose, busy }: {
   title: string;
   description: string;

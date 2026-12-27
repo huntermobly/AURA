@@ -5,7 +5,7 @@ import { computeLeaderboard, weightedTotal } from "../../apps/server/src/admin/j
 import { generateMentorSlots } from "../../apps/server/src/admin/mentors/routes.js";
 import { ensureDefaultTemplates } from "../../apps/server/src/core/templates.js";
 
-// Seed data for D16–D26: schedule, problems, mentors' calendars, judging with
+// The rest of the demo data: schedule, problems, mentors' calendars, judging with
 // scores (one deliberately harsh judge), food, tasks, tickets, rewards and
 // complaints. No ratings: those open after the event.
 
@@ -31,7 +31,7 @@ export async function seedExtras(x: ExtrasInput) {
   const col = (sub: Parameters<typeof eventPath>[1]) => db.collection(eventPath(eventId, sub));
   const w = db.batch();
 
-  // ---------- schedule (D16) ----------
+  // ---------- schedule ----------
   const schedule = [
     { title: "Opening ceremony", at: 0, mins: 60, location: "Main hall", audience: { type: "all", ids: [] } },
     { title: "AI track briefing", at: 1.25, mins: 30, location: "A101", audience: { type: "track", ids: ["AI"] } },
@@ -48,7 +48,7 @@ export async function seedExtras(x: ExtrasInput) {
     });
   }
 
-  // ---------- problem statements (D17): released one hour after the start ----------
+  // ---------- problem statements: released one hour after the start ----------
   for (const track of x.tracks) {
     w.set(col("problems").doc(`problem_${track.toLowerCase()}`), {
       track,
@@ -59,14 +59,14 @@ export async function seedExtras(x: ExtrasInput) {
     });
   }
 
-  // ---------- food (D21) ----------
+  // ---------- food ----------
   const meal = (id: string, name: string, h: number) => ({ id, name, startAt: ts(startAt + h * HOUR), endAt: ts(startAt + (h + 1.5) * HOUR) });
   w.update(db.doc(eventPath(eventId)), {
     meals: [meal("breakfast-1", "Breakfast (day 1)", -1), meal("lunch-1", "Lunch (day 1)", 4), meal("dinner-1", "Dinner (day 1)", 11)],
     counters: ["Counter A", "Counter B"],
   });
 
-  // ---------- volunteer tasks and tickets (D21) ----------
+  // ---------- volunteer tasks and tickets ----------
   const tasks = ["Set up registration desk", "Check projector in A101", "Restock water at Counter B", "Guide arrivals at gate 2", "Collect feedback forms"];
   tasks.forEach((title, i) => {
     w.set(col("tasks").doc(), {
@@ -82,11 +82,11 @@ export async function seedExtras(x: ExtrasInput) {
     w.set(col("tickets").doc(), { createdBy: x.participants[i * 7]!, text, status: "open", createdAt: FieldValue.serverTimestamp() });
   });
 
-  // ---------- mentors (D20): one track each, a 3-hour calendar of 15-minute slots ----------
+  // ---------- mentors: one track each, a 3-hour calendar of 15-minute slots ----------
   const mentorTracks = x.mentors.map((_, i) => x.tracks[i % x.tracks.length]!);
   x.mentors.forEach((uid, i) => w.update(db.collection(COL.users).doc(uid), { mentorTracks: [mentorTracks[i]] }));
 
-  // ---------- judging (D22, D24): two judges per team; the last judge scores 3 points harsher ----------
+  // ---------- judging: two judges per team; the last judge scores 3 points harsher ----------
   const rubric = (await db.doc(DOC.rubric(eventId)).get()).get("criteria") as { id: string; name: string; weight: number; max: number }[];
   const assignments = balanceAssignments(x.teamIds, x.judges, 2);
   const harshJudge = [...x.judges].sort().at(-1)!;
@@ -110,7 +110,7 @@ export async function seedExtras(x: ExtrasInput) {
     }
   }
 
-  // ---------- RewardLink and complaints (D26) ----------
+  // ---------- RewardLink and complaints ----------
   const prizes = [
     { prize: "First prize", amount: 50000, type: "cash", sponsor: "Acme Bank" },
     { prize: "Second prize", amount: 30000, type: "cash", sponsor: "Acme Bank" },

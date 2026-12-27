@@ -1,4 +1,4 @@
-// Database paths (plan 4.2). Use these instead of typing paths by hand.
+// Database paths. Use these instead of typing paths by hand.
 
 export const COL = {
   users: "users",

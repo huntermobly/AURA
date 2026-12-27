@@ -4,7 +4,7 @@ import { col } from "../../core/events.js";
 import { conflict, notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 
-// Room allotment (plan D12).
+// Room allotment.
 
 export const REBALANCE_GRACE_MS = 30 * 60_000;
 

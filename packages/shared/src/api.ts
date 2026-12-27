@@ -16,7 +16,7 @@ import {
 import { isLocalUploadUrl, PASSWORD_MIN } from "./local.js";
 import { EligibilityRules, RubricCriterion } from "./schemas.js";
 
-// Request bodies and queries for /api/admin/* (plan 4.6). Dates are ISO strings
+// Request bodies and queries for /api/admin/*. Dates are ISO strings
 // over the wire; the server stores them as timestamps and sends them back as
 // ISO strings.
 
@@ -48,7 +48,7 @@ export interface Me {
   /** "*" for the super admin. */
   eventId: string;
 }
-// ---------- D5 staff ----------
+// ---------- staff ----------
 
 export const CreateStaffBody = z.object({
   email: z.email(),
@@ -63,7 +63,7 @@ export type CreateStaffBody = z.infer<typeof CreateStaffBody>;
 export const ChangeRoleBody = z.object({ role: StaffRole, reason });
 export const DisableStaffBody = z.object({ disabled: z.boolean().default(true), reason });
 
-// ---------- D6 events ----------
+// ---------- events ----------
 
 export const EventBody = z
   .object({
@@ -103,7 +103,7 @@ export const EventPatchBody = z.object({
   leaderboardVisible: z.boolean().optional(),
 });
 
-// ---------- D8 registrations + duplicates ----------
+// ---------- registrations + duplicates ----------
 
 export const ParticipantListQuery = PageQuery.extend({
   /** Part of the person's name. */
@@ -133,12 +133,12 @@ export const ImportBody = z.object({ csv: z.string().min(1) });
 
 export const DuplicateActionBody = z.object({ reason });
 
-// ---------- D9 eligibility ----------
+// ---------- eligibility ----------
 
 export const EligibilityRunBody = z.object({ uid: z.string().optional() });
 export const EligibilityOverrideBody = z.object({ result: EligibilityResult, reason });
 
-// ---------- D10 teams ----------
+// ---------- teams ----------
 
 export const TeamRequestDecisionBody = z.object({
   decision: z.enum(["approved", "rejected"]),
@@ -146,13 +146,13 @@ export const TeamRequestDecisionBody = z.object({
 });
 export const ForceMemberBody = z.object({ uid: z.string().min(1), reason });
 
-// ---------- D11 waitlist + replacement ----------
+// ---------- waitlist + replacement ----------
 
 export const WithdrawBody = z.object({ uid: z.string().min(1), reason });
 export const ReplacementApproveBody = z.object({ reason: z.string().optional() });
 export const AddWaitlistBody = z.object({ uids: z.array(z.string().min(1)).min(1).max(200) });
 
-// ---------- D12 slots, rooms, allotment ----------
+// ---------- slots, rooms, allotment ----------
 
 export const SlotBody = z
   .object({ startAt: iso, endAt: iso, capacity: z.number().int().min(0) })
@@ -166,7 +166,7 @@ export const RoomBody = z.object({
 });
 export const MoveParticipantBody = z.object({ roomId: z.string().min(1), reason });
 
-// ---------- D14 check-ins ----------
+// ---------- check-ins ----------
 export const CheckinListQuery = PageQuery.extend({
   filter: z.enum(["all", "active", "undone"]).default("all"),
 });
@@ -177,7 +177,7 @@ export const UndoCheckinBody = z.object({ reason });
 
 export const AudienceBody = z.object({ type: AudienceType, ids: z.array(z.string()).default([]) });
 
-// ---------- A26 audit log ----------
+// ---------- audit log ----------
 
 export const AuditQuery = PageQuery.extend({
   actor: z.string().optional(),
@@ -190,7 +190,7 @@ export const AuditQuery = PageQuery.extend({
 /** Body for the two "who will be notified" previews. */
 export const AudiencePreviewBody = z.object({ audience: AudienceBody });
 
-// ---------- D16 schedule ----------
+// ---------- schedule ----------
 
 export const ScheduleBody = z
   .object({
@@ -203,7 +203,7 @@ export const ScheduleBody = z
   .refine((s) => s.startAt < s.endAt, { message: "Must end after it starts", path: ["endAt"] });
 export type ScheduleBody = z.infer<typeof ScheduleBody>;
 
-// ---------- D17 problems ----------
+// ---------- problems ----------
 
 export const ProblemBody = z.object({
   track: z.string().trim().min(1),
@@ -213,7 +213,7 @@ export const ProblemBody = z.object({
 });
 export type ProblemBody = z.infer<typeof ProblemBody>;
 
-// ---------- D18 announcements ----------
+// ---------- announcements ----------
 
 export const AnnouncementBody = z.object({
   title: z.string().trim().min(1).max(120),
@@ -223,7 +223,7 @@ export const AnnouncementBody = z.object({
 });
 export type AnnouncementBody = z.infer<typeof AnnouncementBody>;
 
-// ---------- D19 outbox ----------
+// ---------- outbox ----------
 
 export const TemplateBody = z.object({ channel: Channel, body: z.string().min(1).max(1000) });
 export const OutboxQuery = PageQuery.extend({
@@ -232,7 +232,7 @@ export const OutboxQuery = PageQuery.extend({
   uid: z.string().optional(),
 });
 
-// ---------- D20 mentors ----------
+// ---------- mentors ----------
 
 export const MentorTracksBody = z.object({ tracks: z.array(z.string().min(1)) });
 export const MentorAvailabilityBody = z.object({
@@ -243,7 +243,7 @@ export const MentorAvailabilityBody = z.object({
 });
 export const MentorNoteBody = z.object({ notes: z.string().trim().max(2000) });
 
-// ---------- D21 volunteer operations ----------
+// ---------- volunteer operations ----------
 
 export const TaskBody = z.object({
   title: z.string().trim().min(1),
@@ -268,7 +268,7 @@ export const FoodClaimBody = z.object({
   counter: z.string().min(1),
 });
 
-// ---------- D22 judging setup ----------
+// ---------- judging setup ----------
 
 export const RubricBody = z
   .object({ criteria: z.array(RubricCriterion).min(1) })
@@ -283,14 +283,14 @@ export const RubricBody = z
 export const JudgeAssignBody = z.object({ teamIds: z.array(z.string()) });
 export const AutoAssignBody = z.object({ judgesPerTeam: z.number().int().min(1).max(10).default(2) });
 
-// ---------- D23 submissions ----------
+// ---------- submissions ----------
 
 export const SubmissionSettingsBody = z.object({
   deadline: iso.optional(),
   locked: z.boolean().optional(),
 });
 
-// ---------- D24 scoring ----------
+// ---------- scoring ----------
 
 export const ScoreBody = z.object({
   criteria: z.record(z.string(), z.number().min(0)),
@@ -304,7 +304,7 @@ export const ScoreBody = z.object({
 export type ScoreBody = z.infer<typeof ScoreBody>;
 export const VisibilityBody = z.object({ visible: z.boolean() });
 
-// ---------- D25 certificates ----------
+// ---------- certificates ----------
 
 export const IssueCertificatesBody = z.object({
   type: CertificateType,
@@ -314,7 +314,7 @@ export const IssueCertificatesBody = z.object({
   topTeams: z.number().int().min(1).max(10).default(3),
 });
 
-// ---------- D26 rewards, complaints, ratings ----------
+// ---------- rewards, complaints, ratings ----------
 
 export const RewardBody = z.object({
   prize: z.string().trim().min(1),

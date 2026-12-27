@@ -1,4 +1,4 @@
-/* Styles for the screens added in A1–A28, in the AURA look. Builds on the
+/* Styles for the admin screens, in the AURA look. Builds on the
    tokens in style.css (--ink, --muted, --line, --brand-*, --good/--warn/--bad). */
 
 /* ---------- shell ---------- */
@@ -187,7 +187,7 @@ button.room-tile:hover { border-color: var(--brand-300); }
 /* ---------- small parts ---------- */
 button.full { width: 100%; }
 
-/* ---------- small screens (volunteers and judges use phones and tablets, plan A27) ---------- */
+/* ---------- small screens (volunteers and judges use phones and tablets) ---------- */
 @media (max-width: 1050px) {
   .judge-layout { grid-template-columns: 1fr; }
   .judge-list { position: static; max-height: 260px; }

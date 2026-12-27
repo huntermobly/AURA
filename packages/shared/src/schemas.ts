@@ -26,7 +26,7 @@ import {
   WaitlistStatus,
 } from "./enums.js";
 
-// The shape of each database row (plan 4.2). IDs are not part of the shape.
+// The shape of each database row. IDs are not part of the shape.
 
 /** The part of the server's Timestamp class these shapes rely on. */
 export interface TimestampLike {
@@ -61,7 +61,7 @@ export const User = z.object({
   /** Staff and participants belong to one event; the super admin has "*". */
   eventId: z.string().optional(),
   disabled: z.boolean().optional(),
-  /** Mentors: the tracks they cover (plan D20). */
+  /** Mentors: the tracks they cover. */
   mentorTracks: z.array(z.string()).optional(),
 });
 export type User = z.infer<typeof User>;
@@ -70,7 +70,7 @@ export type User = z.infer<typeof User>;
 export const UniqueKey = z.object({ uid: id, createdAt: TimestampValue });
 export type UniqueKey = z.infer<typeof UniqueKey>;
 
-/** Outbox message (plan 4.4). Doc ID is deterministic: `${reason}_${refId}_${uid}`. */
+/** Outbox message. Doc ID is deterministic: `${reason}_${refId}_${uid}`. */
 export const OutboxMessage = z.object({
   /** Event the message belongs to (dashboard filters and per-event counts). */
   eventId: id.optional(),
@@ -140,7 +140,7 @@ export const Event = z.object({
   /** Submissions are refused once this is true (or after deadlines.submission). */
   submissionsLocked: z.boolean().optional(),
   resultsPublishedAt: TimestampValue.optional(),
-  /** Meals for the food counter (plan D21). */
+  /** Meals for the food counter. */
   meals: z
     .array(z.object({ id, name: z.string(), startAt: TimestampValue, endAt: TimestampValue }))
     .optional(),
@@ -179,7 +179,7 @@ export const Participant = z.object({
 
   /** Set when this record was merged into another as a duplicate. */
   mergedInto: id.optional(),
-  /** Set when the participant withdrew from their team (plan D11). */
+  /** Set when the participant withdrew from their team. */
   withdrawnAt: TimestampValue.optional(),
 });
 export type Participant = z.infer<typeof Participant>;
@@ -503,7 +503,7 @@ export type Rating = z.infer<typeof Rating>;
 export const Connection = z.object({ fromUid: id, toUid: id, status: ConnectionStatus });
 export type Connection = z.infer<typeof Connection>;
 
-/** Create-only. Every admin mutation writes one (plan D3). */
+/** Create-only. Every admin mutation writes one. */
 export const AuditEntry = z.object({
   actor: id,
   action: z.string(),

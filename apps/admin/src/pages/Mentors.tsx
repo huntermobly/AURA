@@ -5,7 +5,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi, useNow } from "../lib/hooks";
 import { fmtDate, fmtTime } from "../lib/format";
 
-// Mentors (plan A19). Organizers assign tracks and availability; a mentor sees
+// Mentors. Organizers assign tracks and availability; a mentor sees
 // their slot calendar, upcoming bookings, team progress and their notes.
 
 interface MentorRow extends Record<string, unknown> {

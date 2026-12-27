@@ -32,7 +32,7 @@ function downloadIcs(name: string, items: ScheduleItem[]) {
   a.click()
 }
 
-/** Live schedule timeline filtered to my track (plan S8). */
+/** Live schedule timeline filtered to my track. */
 export default function Schedule() {
   const config = useConfig()
   const { items: schedule, isLoading } = useSchedule()

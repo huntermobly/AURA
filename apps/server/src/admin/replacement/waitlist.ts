@@ -8,7 +8,7 @@ import { organizerUids } from "../rewards/rewards.js";
 import { addMemberTx } from "../teams/membership.js";
 import { INVITE_TTL_MS } from "./replacement.service.js";
 
-// Waitlist (plan D11): eligible people first, then by registration time.
+// Waitlist: eligible people first, then by registration time.
 // Seats offered by hand expire like replacement invitations. Seats offered by
 // the replacement chain carry a replacementId and are expired by that chain.
 

@@ -4,7 +4,7 @@ import { lockTeamsIfDue } from "../../src/admin/teams/lock.js";
 import { col, eventRef } from "../../src/core/events.js";
 import { api, auditFor, bearer, eventBody, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
-// D10: teams, admin side.
+// Teams, admin side.
 
 let E: string;
 let org: string;
@@ -33,7 +33,7 @@ beforeAll(async () => {
   await col(E, "teamChangeRequests").doc("r2").set({ type: "join", uid: "d", teamId: "t1", status: "pending" });
 });
 
-describe("D10: teams", () => {
+describe("teams", () => {
   it("lists teams and shows team detail with members", async () => {
     const list = await api().get(`/api/admin/events/${E}/teams`).set(bearer(org));
     expect(list.body.items).toHaveLength(2);

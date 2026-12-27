@@ -1,4 +1,4 @@
-// Fills the local database with realistic data (plan D7).
+// Fills the local database with realistic data.
 //
 // Usage (nothing else has to be running):
 //   pnpm seed            wipe the database, then seed

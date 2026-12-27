@@ -1,7 +1,7 @@
 import { COL, DOC, eventPath } from "@aura/shared";
 import { FieldValue, NOT_FOUND, db, type Query } from "./db.js";
 
-// Live dashboard stats (plan D15), kept in one row: events/{id}/stats/live.
+// Live dashboard stats, kept in one row: events/{id}/stats/live.
 // Frequent events (check-ins, queued messages) add up in memory and are saved
 // every few seconds. Bulk changes (imports, eligibility runs, allotment) schedule
 // a full recount instead.

@@ -2,7 +2,7 @@ import { COL, PARTICIPANT_STATUSES } from "@aura/shared";
 import { db, type Query } from "../../core/db.js";
 import { col } from "../../core/events.js";
 
-// Analytics (plan D28).
+// Analytics.
 
 const count = (q: Query) => q.count();
 const round = (x: number, d = 4) => Math.round(x * 10 ** d) / 10 ** d;

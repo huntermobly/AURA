@@ -10,7 +10,7 @@ import { stats } from "../../core/stats.js";
 import { formatWhen } from "../../core/time.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// Arrival check-in (plan D14). A volunteer finds the person by name and marks
+// Arrival check-in. A volunteer finds the person by name and marks
 // them as arrived; an organizer can undo a mistake.
 // Mounted under /api/admin/events/:eventId.
 export const checkinsRouter = Router({ mergeParams: true });

@@ -5,7 +5,7 @@ import {
   Warehouse, Wrench, GraduationCap, Gavel, type LucideIcon,
 } from "lucide-react";
 
-// Which screens each role sees (plan A2: "each role sees only its own menu").
+// Which screens each role sees: only its own menu.
 
 export interface NavItem {
   path: string;

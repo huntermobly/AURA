@@ -7,7 +7,7 @@ import { errorMessage, useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 import { useToast } from "../ui/ToastContext";
 
-// RewardLink, complaints and ratings (plan A24): reward registry with a status
+// RewardLink, complaints and ratings: reward registry with a status
 // pipeline, proof upload, overdue badges; complaints inbox with respond and
 // escalate; ratings with responses.
 

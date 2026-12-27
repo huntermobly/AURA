@@ -16,7 +16,7 @@ const withLinks = (text: string) =>
     part.startsWith(`${location.origin}/`) ? <a key={i} href={part} className="break-all font-semibold text-brand-600 hover:underline">{part}</a> : part,
   )
 
-/** Feed with pinned + emergency styles; opening an item marks it seen (plan S8, M13). Messages are the person's own notes. */
+/** Feed with pinned + emergency styles; opening an item marks it seen. Messages are the person's own notes. */
 export default function Announcements() {
   const qc = useQueryClient()
   const { items, isLoading } = useFeed()

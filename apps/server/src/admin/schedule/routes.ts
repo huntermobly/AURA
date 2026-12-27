@@ -11,7 +11,7 @@ import { enqueueMany } from "../../core/outbox.js";
 import { formatWhen } from "../../core/time.js";
 import { parseBody } from "../../core/validate.js";
 
-// Schedule (plan D16). Every create, change or delete notifies only the people
+// Schedule. Every create, change or delete notifies only the people
 // in the old and new audience.
 
 export const scheduleRouter = Router({ mergeParams: true });
@@ -48,7 +48,7 @@ scheduleRouter.get("/schedule", requireRole("organizer", "volunteer", "mentor", 
   res.json({ items: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
 });
 
-/** Who a change would reach, for the "who will be notified" preview (A15). */
+/** Who a change would reach, for the "who will be notified" preview. */
 scheduleRouter.post("/schedule/preview-audience", requireRole("organizer"), async (req, res) => {
   const { audience } = parseBody(req, z.object({ audience: AudienceBody }));
   res.json({ count: (await resolveAudience(eventIdOf(req), audience)).length });

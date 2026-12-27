@@ -6,7 +6,7 @@ import { conflict, notFound } from "../../core/http.js";
 
 import { nameSimilarity, normalizeText } from "./similarity.js";
 
-// Duplicate detection and merging (plan D8).
+// Duplicate detection and merging.
 
 /** Name similarity at or above this, with the same college, counts as a likely duplicate. */
 export const FUZZY_THRESHOLD = 0.92;

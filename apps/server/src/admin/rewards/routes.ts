@@ -20,7 +20,7 @@ import { enqueue, enqueueMany } from "../../core/outbox.js";
 import { saveUpload } from "../../core/uploads.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// RewardLink, complaints and ratings, admin side (plan D26).
+// RewardLink, complaints and ratings, admin side.
 // Mounted under /api/admin/events/:eventId.
 
 export const rewardsRouter = Router({ mergeParams: true });

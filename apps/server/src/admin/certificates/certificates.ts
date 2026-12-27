@@ -8,7 +8,7 @@ import { conflict } from "../../core/http.js";
 import { enqueueMany } from "../../core/outbox.js";
 import { certificatePdf } from "./pdf.js";
 
-// Certificates (plan D25). Records live in the top-level certificates
+// Certificates. Records live in the top-level certificates
 // collection so the public verify endpoint needs one read.
 
 export const verifyUrl = (certId: string) => `${config.publicUrl}/api/public/certificates/${certId}`;

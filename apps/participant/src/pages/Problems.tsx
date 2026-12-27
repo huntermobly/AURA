@@ -13,7 +13,7 @@ import { toast } from '../lib/toast'
 import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
-/** Problem statements: locked with a countdown, revealed when released (plan S8). */
+/** Problem statements: locked with a countdown, revealed when released. */
 type Problem = { id: string; track: string; title: string; body: string; released: boolean; releaseAt: string; releaseIn?: string }
 
 function download(p: Problem) {

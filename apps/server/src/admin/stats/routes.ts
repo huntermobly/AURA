@@ -5,7 +5,7 @@ import { eventIdOf, requireRole } from "../../core/auth.js";
 import { notFound } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 
-// Live stats (plan D15). The dashboard asks for them every few seconds.
+// Live stats. The dashboard asks for them every few seconds.
 
 export const statsRouter = Router({ mergeParams: true });
 

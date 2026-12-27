@@ -4,7 +4,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { useCountdown } from "./Teams";
 
-// Waitlist and replacements (plan A10): ordered waitlist, live replacement
+// Waitlist and replacements: ordered waitlist, live replacement
 // chains with invitation countdowns, approve replacements, offer seats.
 
 interface WaitRow extends Record<string, unknown> {

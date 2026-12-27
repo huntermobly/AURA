@@ -7,7 +7,7 @@ import { parseBody, parseQuery } from "../../core/validate.js";
 import { approve, onWithdraw } from "./replacement.service.js";
 import { addToWaitlist, offerSeat, recomputeWaitlist } from "./waitlist.js";
 
-// Waitlist and replacements, admin side (plan D11).
+// Waitlist and replacements, admin side.
 // Mounted under /api/admin/events/:eventId.
 
 export const replacementRouter = Router({ mergeParams: true });

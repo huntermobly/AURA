@@ -6,7 +6,7 @@ import { conflict, notFound } from "../../core/http.js";
 import { enqueue, enqueueMany, type EnqueueInput } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
 
-// Eligibility engine (plan D9).
+// Eligibility engine.
 
 /** Statuses the engine may change. Later statuses (travel_booked onwards) are left alone. */
 const EARLY_STATUSES = new Set(["registered", "eligible", "flagged", "rejected"]);

@@ -13,7 +13,7 @@ packages/ui         Shared React components
 scripts/            Demo data, load test and the `pnpm dev` starter
 e2e/                Browser tests (Playwright)
 docs/               STATUS.md (what works), API.md, PARTICIPANT-API.md, DATA.md (tables)
-collabs/            The original build plan and task lists, kept as a record
+
 ```
 
 The database is SQLite, which is built into Node.js, so there is nothing else to install. Its tables are in [apps/server/src/core/schema.sql](apps/server/src/core/schema.sql).

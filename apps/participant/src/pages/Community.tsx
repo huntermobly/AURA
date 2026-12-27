@@ -11,7 +11,7 @@ import { useContent } from '../content'
 import { hasSkill, uniqueSkills } from '../lib/skills'
 import { tr } from '../i18n/strings'
 
-/** Community Connect: opt-in directory, connection requests, alumni (plan S13, M18). */
+/** Community Connect: opt-in directory, connection requests, alumni. */
 type Person = { uid: string; name: string; college: string | null; skills: string[]; team: string | null }
 type Conn = { id: string; status: 'pending' | 'accepted' | 'declined'; incoming: boolean; other: { uid: string; name?: string; college?: string; skills?: string[] } }
 

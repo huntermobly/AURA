@@ -1,4 +1,4 @@
-// Makes an account the super admin (plan D5) in the local database. Creates the
+// Makes an account the super admin in the local database. Creates the
 // account if it doesn't exist yet. `pnpm seed` already makes one.
 //
 // Usage: pnpm superadmin <email> <password>

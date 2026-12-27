@@ -7,8 +7,8 @@ import { escalateOverdueComplaints, markOverdueRewards } from "../../src/admin/r
 import { col } from "../../src/core/events.js";
 import { api, auditFor, bearer, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
-// On the seed: D20 mentors, D22 judging setup, D24 scoring and results,
-// D25 certificates, D26 rewards/complaints/ratings, D27 exports, D28 analytics.
+// On the seed: mentors, judging setup, scoring and results, certificates,
+// rewards, complaints, ratings, exports and analytics.
 
 let s: SeedSummary;
 let E: string;
@@ -30,7 +30,7 @@ beforeAll(async () => {
   }
 });
 
-describe("D20: mentors", () => {
+describe("mentors", () => {
   it("every seeded mentor has a full slot calendar (3 hours of 15-minute slots)", async () => {
     const list = await api().get(`/api/admin/events/${E}/mentors`).set(bearer(org));
     expect(list.body.items).toHaveLength(5);
@@ -66,7 +66,7 @@ describe("D20: mentors", () => {
   });
 });
 
-describe("D24: scoring and leaderboard", () => {
+describe("scoring and leaderboard", () => {
   it("the seeded scores produce the correct ranking", async () => {
     const lb = (await api().post(`/api/admin/events/${E}/leaderboard/recompute`).set(bearer(org))).body;
     const scores = await col(E, "scores").where("locked", "==", true).get();
@@ -151,7 +151,7 @@ describe("D24: scoring and leaderboard", () => {
   });
 });
 
-describe("D25: certificates", () => {
+describe("certificates", () => {
   it("issues winner certificates; the PDF downloads and the verify link confirms it", async () => {
     const res = await api().post(`/api/admin/events/${E}/certificates/issue`).set(bearer(org)).send({ type: "winner", topTeams: 3 });
     expect(res.status).toBe(200);
@@ -189,7 +189,7 @@ describe("D25: certificates", () => {
   });
 });
 
-describe("D26: RewardLink, complaints, ratings", () => {
+describe("RewardLink, complaints, ratings", () => {
   it("an overdue reward is flagged automatically and the organizer is told once", async () => {
     expect(await markOverdueRewards(E)).toBe(1);
     expect((await col(E, "rewards").doc("reward_swag").get()).get("overdue")).toBe(true);
@@ -239,7 +239,7 @@ describe("D26: RewardLink, complaints, ratings", () => {
   });
 });
 
-describe("D27: exports", () => {
+describe("exports", () => {
   const kinds = ["attendance", "teams", "eligibility", "checkins", "scores", "leaderboard", "rewards", "audit"];
 
   it.each(kinds)("%s.csv is Excel-friendly CSV that parses back", async (kind) => {
@@ -266,7 +266,7 @@ describe("D27: exports", () => {
   });
 });
 
-describe("D28: analytics", () => {
+describe("analytics", () => {
   it("returns every metric for the seed data", async () => {
     const res = await api().get(`/api/admin/events/${E}/analytics`).set(bearer(org));
     expect(res.status).toBe(200);
@@ -282,7 +282,7 @@ describe("D28: analytics", () => {
   });
 });
 
-describe("D22: automatic judge assignment", () => {
+describe("automatic judge assignment", () => {
   it("produces balanced lists", async () => {
     const res = await api().post(`/api/admin/events/${E}/judges/auto-assign`).set(bearer(org)).send({ judgesPerTeam: 2 });
     expect(res.status).toBe(200);

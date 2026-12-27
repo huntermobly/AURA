@@ -1,4 +1,4 @@
-// Automatic judge assignment (plan D22): every team gets N different judges,
+// Automatic judge assignment: every team gets N different judges,
 // and no judge has more than one team more than any other.
 
 export function balanceAssignments(teamIds: string[], judgeUids: string[], perTeam: number): Map<string, string[]> {

@@ -7,7 +7,7 @@ import { enqueue } from "../../core/outbox.js";
 import { formatWhen } from "../../core/time.js";
 import { addMemberTx, removeMemberTx } from "../teams/membership.js";
 
-// Replacement engine (plan D11). When someone withdraws, the best-fitting solo
+// Replacement engine. When someone withdraws, the best-fitting solo
 // participant who opted in is invited; if they decline or the invitation
 // expires, the next one is; when the list runs out, the top of the waitlist is
 // offered the seat. The candidate accepts in the student app, then an organizer

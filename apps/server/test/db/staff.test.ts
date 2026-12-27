@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { findAccount, startSession } from "../../src/core/accounts.js";
 import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// D5: staff and roles.
+// Staff and roles.
 
 let superToken: string;
 let orgToken: string;
@@ -20,7 +20,7 @@ const signedIn = async (token: string) => (await api().get("/api/auth/me").set(b
 const signIn = (email: string, pw: string) => api().post("/api/auth/password").send({ app: "admin", email, password: pw });
 const uidOf = async (email: string) => (await findAccount(email))!.id;
 
-describe("D5: staff and roles", () => {
+describe("staff and roles", () => {
   it("super admin creates an organizer, who gets the role", async () => {
     const res = await api()
       .post("/api/admin/staff")

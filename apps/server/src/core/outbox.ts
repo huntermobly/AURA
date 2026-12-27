@@ -14,7 +14,7 @@ export interface EnqueueInput {
   eventId?: string;
 }
 
-/** Deterministic: `${dedupeKey}_${uid}`, so a retry never queues the same message twice (plan 4.4). */
+/** Deterministic: `${dedupeKey}_${uid}`, so a retry never queues the same message twice. */
 export function outboxId(dedupeKey: string, uid: string): string {
   return `${dedupeKey}_${uid}`.replace(/\//g, "-");
 }

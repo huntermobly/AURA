@@ -7,7 +7,7 @@ import { useEvent } from "../lib/event";
 import { errorMessage, useAction, useApi, useNow } from "../lib/hooks";
 import { fmtDate, fmtTime } from "../lib/format";
 
-// Volunteer operations (plan A20). Organizers: task board (assign, shifts),
+// Volunteer operations. Organizers: task board (assign, shifts),
 // tickets, meals. Volunteers: my tasks, help-desk tickets, the meal counter.
 
 interface Task extends Record<string, unknown> {

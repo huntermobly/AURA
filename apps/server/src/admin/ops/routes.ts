@@ -20,7 +20,7 @@ import { stats } from "../../core/stats.js";
 import { formatWhen } from "../../core/time.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// Volunteer operations (plan D21): tasks, help-desk tickets, food counter.
+// Volunteer operations: tasks, help-desk tickets, food counter.
 // Mounted under /api/admin/events/:eventId.
 
 export const opsRouter = Router({ mergeParams: true });

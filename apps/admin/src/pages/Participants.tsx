@@ -7,7 +7,7 @@ import { useEvent } from "../lib/event";
 import { useApi, usePaged } from "../lib/hooks";
 import { fmtDate, label } from "../lib/format";
 
-// Participants (plan A6): paginated, filtered table and a detail drawer with the
+// Participants: paginated, filtered table and a detail drawer with the
 // status timeline and audit history. Volunteers see contact details masked
 // (the server masks them).
 

@@ -8,7 +8,7 @@ import { badRequest, conflict, isoToTs, notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 import { releaseProblem } from "./problems.js";
 
-// Problem statements (plan D17). Mounted under /api/admin/events/:eventId.
+// Problem statements. Mounted under /api/admin/events/:eventId.
 
 export const problemsRouter = Router({ mergeParams: true });
 

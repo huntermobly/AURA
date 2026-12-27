@@ -4,7 +4,7 @@ import type { StepState } from '../../lib/live'
 import { cn } from '../../lib/cn'
 import { tr } from '../../i18n/strings'
 
-/** Horizontal status tracker (plan 4.3). Scrolls sideways on narrow screens. */
+/** Horizontal status tracker. Scrolls sideways on narrow screens. */
 export function StepTracker({ steps }: { steps: Array<{ id: string; label: string; detail: string; state: StepState; to: string }> }) {
   return (
     <div className="no-scrollbar -mx-1 overflow-x-auto px-1 pb-1">

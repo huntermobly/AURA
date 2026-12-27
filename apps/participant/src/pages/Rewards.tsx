@@ -36,7 +36,7 @@ function Pipeline({ status }: { status: string }) {
   )
 }
 
-/** RewardLink tracker + confirm receipt, complaints with evidence (plan S13, M18). */
+/** RewardLink tracker + confirm receipt, complaints with evidence. */
 export default function Rewards() {
   const { confirm, prompt } = useUI()
   const { me } = useSession()

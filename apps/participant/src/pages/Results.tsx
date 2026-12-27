@@ -10,7 +10,7 @@ import { toast } from '../lib/toast'
 import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
-/** Leaderboard (when visible), my scores per criterion, judge feedback, certificates (plan S12, M17). */
+/** Leaderboard (when visible), my scores per criterion, judge feedback, certificates. */
 type ResultsView = {
   teamId: string | null
   leaderboard: null | { teams: { teamId: string; teamName: string; rank: number; total: number; track: string | null }[] }

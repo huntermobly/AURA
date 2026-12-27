@@ -20,7 +20,7 @@ const fileName = (u?: string | null) => (u ? decodeURIComponent(u.split('/').pop
 
 const mb = (folder: 'submissions' | 'videos') => UPLOAD_RULES[folder].maxBytes / 1_048_576
 
-/** PPT/PDF and demo video upload, repo name, versions, receipt, deadline lock (plan S11, M16). */
+/** PPT/PDF and demo video upload, repo name, versions, receipt, deadline lock. */
 export default function Submission() {
   const { data: sub, isLoading } = useSubmission()
   const { data: teamView } = useTeam()

@@ -9,7 +9,7 @@ import { navFor } from "./nav";
 import { Brand } from "../components/AuraLogo";
 import { LogOut, Menu, Moon, Sun } from "lucide-react";
 
-// App shell (plan A1): side nav grouped by area, event switcher for the super
+// App shell: side nav grouped by area, event switcher for the super
 // admin, theme toggle, account menu. Collapses to a top drawer on phones.
 
 export function useTheme() {
@@ -120,7 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shown when a role opens a screen that isn't theirs (plan A2). */
+/** Shown when a role opens a screen that isn't theirs. */
 export function Unauthorized() {
   return (
     <div className="panel blank">

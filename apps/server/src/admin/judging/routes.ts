@@ -10,7 +10,7 @@ import { parseBody, parseQuery } from "../../core/validate.js";
 import { balanceAssignments } from "./assign.js";
 import { computeLeaderboard, listJudges, publishResults, saveScore } from "./scoring.js";
 
-// Judging setup (plan D22) and scoring, leaderboard, results (plan D24).
+// Judging setup and scoring, leaderboard, results.
 // Mounted under /api/admin/events/:eventId.
 
 export const judgingRouter = Router({ mergeParams: true });
@@ -114,7 +114,7 @@ judgingRouter.post("/leaderboard/recompute", requireRole("organizer"), async (re
   res.json(await computeLeaderboard(eventIdOf(req), roundOf(req)));
 });
 
-/** Judge consistency report (A23). */
+/** Judge consistency report. */
 judgingRouter.get("/judging/consistency", requireRole("organizer"), async (req, res) => {
   const lb = await computeLeaderboard(eventIdOf(req), roundOf(req));
   res.json({ consistency: lb.consistency, outlierJudges: lb.outlierJudges });

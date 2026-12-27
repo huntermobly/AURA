@@ -3,7 +3,7 @@ import { DataTable, Dialog, Loader, PageIntro, Panel } from "../components/commo
 import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 
-// Judging setup (plan A21): rubric builder with a live weight total that must
+// Judging setup: rubric builder with a live weight total that must
 // equal 100, judge assignment (manual + auto-balance), assignments overview.
 
 interface Criterion {

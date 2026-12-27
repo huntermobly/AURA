@@ -5,7 +5,7 @@ import { emailFields } from "../../core/accounts.js";
 import { hashEmail, randomToken } from "../../core/crypto.js";
 import { col, getEvent } from "../../core/events.js";
 
-// CSV import of registrations (plan D8). uniqueKeys/email_{hash} is created in
+// CSV import of registrations. uniqueKeys/email_{hash} is created in
 // the same transaction as the user, so the same email can't register twice.
 
 export interface ImportResult {

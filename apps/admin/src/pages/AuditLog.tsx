@@ -4,7 +4,7 @@ import { useEvent } from "../lib/event";
 import { usePaged } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 
-// Audit log viewer (plan A26): filters (actor, action, target, date) and a
+// Audit log viewer: filters (actor, action, target, date) and a
 // before/after diff.
 
 interface Entry extends Record<string, unknown> {

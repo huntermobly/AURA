@@ -8,7 +8,7 @@ import { conflict, isoToTs } from "../../core/http.js";
 import { stats } from "../../core/stats.js";
 import { parseBody } from "../../core/validate.js";
 
-// Event setup (plan D6). Mounted at /api/admin/events.
+// Event setup. Mounted at /api/admin/events.
 
 export const eventsRouter = Router();
 

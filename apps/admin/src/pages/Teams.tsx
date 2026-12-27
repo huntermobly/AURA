@@ -5,7 +5,7 @@ import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { useAction, useApi, useNow, usePaged } from "../lib/hooks";
 
-// Teams (plan A9): list, detail, change requests, lock state with countdown,
+// Teams: list, detail, change requests, lock state with countdown,
 // force add/remove with a reason, and withdrawals that start the replacement chain.
 
 interface TeamRow extends Record<string, unknown> {

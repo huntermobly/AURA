@@ -8,7 +8,7 @@ import { col, getEvent } from "../../core/events.js";
 import { badRequest, forbidden, notFound } from "../../core/http.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// Mentors (plan D20). Mounted under /api/admin/events/:eventId.
+// Mentors. Mounted under /api/admin/events/:eventId.
 
 export const mentorsRouter = Router({ mergeParams: true });
 

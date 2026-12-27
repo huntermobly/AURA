@@ -1,4 +1,4 @@
-# Manthan implementation checklist
+# Participant API checklist
 
 > **Old plan, kept as a record.** It describes the first, online version, when AURA was called HACKOS. Firebase, phone sign-in, digital IDs, QR scanning, WhatsApp, AI, cloud storage and hosting are all gone: AURA runs only on your own computer, with a local SQL database. For the app as it is today, read the [README](../../README.md) and the [status page](../STATUS.md).
 

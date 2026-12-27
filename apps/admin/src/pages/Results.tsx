@@ -6,7 +6,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 
-// Results (plan A23): judge consistency report, leaderboard preview with
+// Results: judge consistency report, leaderboard preview with
 // breakdowns, visibility toggle, publish results, issue certificates.
 
 interface Row extends Record<string, unknown> {

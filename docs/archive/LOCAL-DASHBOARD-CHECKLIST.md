@@ -40,7 +40,7 @@
 - [ ] S15 loading/error/offline coverage, translation catalog and physical iOS/Android testing.
 - [ ] S16 final visual consistency review with the admin portal.
 - [ ] S17 Firebase Hosting deployment and installed-PWA/offline verification.
-- [ ] Manthan M2 spare-SIM Baileys QR login and restart-without-rescan test.
+- [ ] M2 spare-SIM Baileys QR login and restart-without-rescan test.
 
 ## Commands
 

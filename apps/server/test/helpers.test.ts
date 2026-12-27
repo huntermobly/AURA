@@ -5,7 +5,7 @@ import { weightedTotal } from "../src/admin/judging/scoring.js";
 
 // Small pure helpers.
 
-describe("D22: balanced judge assignment", () => {
+describe("balanced judge assignment", () => {
   it("gives every team N different judges and keeps loads within one", () => {
     const teams = Array.from({ length: 50 }, (_, i) => `t${i}`);
     const plan = balanceAssignments(teams, ["j1", "j2", "j3", "j4", "j5"], 2);
@@ -19,7 +19,7 @@ describe("D22: balanced judge assignment", () => {
   });
 });
 
-describe("D24: weighted totals", () => {
+describe("weighted totals", () => {
   it("scales each criterion by its weight", () => {
     const rubric = [
       { id: "a", name: "A", weight: 60, max: 10 },
@@ -30,7 +30,7 @@ describe("D24: weighted totals", () => {
   });
 });
 
-describe("D27: CSV cells", () => {
+describe("CSV cells", () => {
   it("quotes, escapes, and defuses formulas", () => {
     expect(csvCell('say "hi", ok')).toBe('"say ""hi"", ok"');
     expect(csvCell("=SUM(A1)")).toBe("'=SUM(A1)");

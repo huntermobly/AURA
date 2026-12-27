@@ -26,7 +26,7 @@ type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{
 let deferredInstall: InstallEvent | null = null
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e as InstallEvent })
 
-/** PWA install prompt (build plan S1). Shown once, when the browser offers installation. */
+/** PWA install prompt. Shown once, when the browser offers installation. */
 function InstallPrompt() {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('aura-install-dismissed') !== '1' } catch { return true } })
   const [can, setCan] = useState(Boolean(deferredInstall))

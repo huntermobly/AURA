@@ -17,7 +17,7 @@ import { useUI } from '../context/UIContext'
 import { cn } from '../lib/cn'
 import { tr } from '../i18n/strings'
 
-/** Calendar of open 15-minute slots, book or cancel, my bookings (plan S9, M14). */
+/** Calendar of open 15-minute slots, book or cancel, my bookings. */
 export default function Mentors() {
   const { confirm } = useUI()
   const { me } = useSession()

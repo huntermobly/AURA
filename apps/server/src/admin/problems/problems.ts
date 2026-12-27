@@ -4,7 +4,7 @@ import { resolveAudience } from "../../core/audience.js";
 import { col } from "../../core/events.js";
 import { enqueueMany } from "../../core/outbox.js";
 
-// Problem statements (plan D17). Participants can read a problem only once
+// Problem statements. Participants can read a problem only once
 // `released` is true; this job flips it at releaseAt.
 
 /** Releases one problem: marks it released and tells its track. Safe to call twice. */

@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import { Timestamp } from "./db.js";
 
-// CSV exports that open cleanly in Excel (plan D27): UTF-8 with a BOM, CRLF
+// CSV exports that open cleanly in Excel: UTF-8 with a BOM, CRLF
 // line endings, every field quoted when needed, and cells that start with
 // = + - @ prefixed with ' so Excel doesn't run them as formulas.
 

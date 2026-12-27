@@ -602,7 +602,7 @@ participantRouter.post("/complaints", async (req, res) => {
     uid,
     status: "open",
     history: [],
-    // Organizers have three days to resolve it before it escalates (plan D26).
+    // Organizers have three days to resolve it before it escalates.
     deadline: Timestamp.fromMillis(Date.now() + 3 * 86_400_000),
     createdAt: FieldValue.serverTimestamp(),
   });

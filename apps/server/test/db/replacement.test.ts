@@ -6,7 +6,7 @@ import { expireWaitlistOffers, respondToOffer } from "../../src/admin/replacemen
 import { col } from "../../src/core/events.js";
 import { api, auditFor, bearer, eventBody, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
-// D11: the full replacement chain — invite, expire, next candidate, decline,
+// The full replacement chain — invite, expire, next candidate, decline,
 // waitlist fallback, accept, admin approve.
 
 let E: string;
@@ -47,7 +47,7 @@ beforeAll(async () => {
   await col(E, "waitlist").doc("w1").set({ position: 1, eligible: true, status: "waiting", registeredAt: Timestamp.now() });
 });
 
-describe("D11: replacement chain", () => {
+describe("replacement chain", () => {
   it("withdrawal invites the best-fitting eligible solo participant", async () => {
     const res = await api().post(`/api/admin/events/${E}/teams/t1/withdraw`).set(bearer(org)).send({ uid: "m3", reason: "Fell ill" });
     expect(res.status).toBe(201);
@@ -107,7 +107,7 @@ describe("D11: replacement chain", () => {
   });
 });
 
-describe("D11: waitlist", () => {
+describe("waitlist", () => {
   it("adds solo participants, skipping anyone in a team, and orders eligible people first", async () => {
     await person("q1", [], { eligibility: { result: "flagged", reason: "x" } });
     await person("q2", [], {});

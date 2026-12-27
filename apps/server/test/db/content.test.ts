@@ -8,7 +8,7 @@ import { col } from "../../src/core/events.js";
 
 import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// D16 schedule, D17 problems, D18 announcements, D19 outbox, D21 volunteer ops.
+// Schedule, problems, announcements, outbox and volunteer operations.
 
 let E: string;
 let org: string;
@@ -33,7 +33,7 @@ beforeAll(async () => {
   await col(E, "participants").doc("gone").set({ name: "gone", track: "AI", roomId: "r1", mergedInto: "a1", status: "rejected", registeredAt: Timestamp.now() });
 });
 
-describe("D16: schedule", () => {
+describe("schedule", () => {
   let id: string;
 
   it("creating a track session notifies only that track", async () => {
@@ -70,7 +70,7 @@ describe("D16: schedule", () => {
   });
 });
 
-describe("D17: problem statements", () => {
+describe("problem statements", () => {
   it("a problem scheduled one minute ahead is released on time, to its track only", async () => {
     const releaseAt = new Date(Date.now() + 60_000);
     const res = await api().post(`/api/admin/events/${E}/problems`).set(bearer(org))
@@ -94,7 +94,7 @@ describe("D17: problem statements", () => {
   });
 });
 
-describe("D18: announcements", () => {
+describe("announcements", () => {
   it("an announcement to one room creates exactly that room's outbox messages", async () => {
     const res = await api().post(`/api/admin/events/${E}/announcements`).set(bearer(org))
       .send({ title: "Pizza in r2", body: "Come to the front desk.", audience: { type: "room", ids: ["r2"] } });
@@ -125,7 +125,7 @@ describe("D18: announcements", () => {
   });
 });
 
-describe("D19: outbox dashboard", () => {
+describe("outbox dashboard", () => {
   it("counts messages by status", async () => {
     const res = await api().get(`/api/admin/events/${E}/outbox/status`).set(bearer(org));
     expect(res.body.counts.queued).toBeGreaterThan(10);
@@ -160,7 +160,7 @@ describe("D19: outbox dashboard", () => {
   });
 });
 
-describe("D21: volunteer operations", () => {
+describe("volunteer operations", () => {
   it("each person gets each meal once, and only after checking in", async () => {
     const now = Date.now();
     const at = (ms: number) => new Date(now + ms).toISOString();

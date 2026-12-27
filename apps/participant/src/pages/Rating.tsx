@@ -30,7 +30,7 @@ function Stars({ value, onChange, readOnly }: { value: number; onChange?: (v: nu
   )
 }
 
-/** Event rating: one per checked-in participant, 6 categories (plan S13, Rating schema). */
+/** Event rating: one per checked-in participant, 6 categories. */
 type RatingView = { canRate: boolean; rating: null | { scores: Record<string, number>; text?: string; response?: string; createdAt?: string; respondedAt?: string } }
 
 export default function Rating() {

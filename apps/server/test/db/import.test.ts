@@ -6,7 +6,7 @@ import { decrypt, hashEmail } from "../../src/core/crypto.js";
 import { col } from "../../src/core/events.js";
 import { api, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// D8 CSV import (one account per email) and D12 incremental allotment for late bookings.
+// CSV import (one account per email) and seating people who book late.
 
 let E: string;
 let org: string;
@@ -26,7 +26,7 @@ Bad Row,not-an-email,,,,,,,
 Dee Unknown,dee@x.test,VJTI,2,Pune,,,Robotics,
 `;
 
-describe("D8: CSV import", () => {
+describe("CSV import", () => {
   it("imports valid rows, reports bad ones with line numbers, and forms teams", async () => {
     const res = await api().post(`/api/admin/events/${E}/registrations/import`).set(bearer(org)).send({ csv: CSV });
     expect(res.status).toBe(200);
@@ -61,7 +61,7 @@ Bilal Again,BILAL@x.test,SAKEC
   });
 });
 
-describe("D12: late booking (incremental allotment)", () => {
+describe("late booking (incremental allotment)", () => {
   it("seats a late booker next to their team, or in the best free room", async () => {
     const roomA = col(E, "rooms").doc("roomA");
     const roomB = col(E, "rooms").doc("roomB");

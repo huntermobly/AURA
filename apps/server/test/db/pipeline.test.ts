@@ -11,8 +11,8 @@ import { col } from "../../src/core/events.js";
 import { stats } from "../../src/core/stats.js";
 import { api, auditFor, bearer, outboxFor, resetDatabase, tokenFor } from "./helpers.js";
 
-// Runs the admin pipeline on the seed data: D7 seed, D8 duplicates, D9
-// eligibility, D12 allotment, D14 check-in, D15 stats.
+// Runs the admin pipeline on the seed data: duplicates, eligibility, allotment,
+// check-in and stats.
 
 let s: SeedSummary;
 let E: string;
@@ -29,7 +29,7 @@ beforeAll(async () => {
 
 const pairId = (a: string, b: string) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 
-describe("D7: seed", () => {
+describe("seed", () => {
   it("creates the planned data set", async () => {
     const count = async (path: string) => await db.collection(path).count();
     expect(await count(`events/${E}/participants`)).toBe(200);
@@ -51,7 +51,7 @@ describe("D7: seed", () => {
   });
 });
 
-describe("D8: registrations and duplicates", () => {
+describe("registrations and duplicates", () => {
   it("lists participants with filters and pagination", async () => {
     const p1 = await api().get(`/api/admin/events/${E}/participants?limit=25`).set(bearer(org));
     expect(p1.status).toBe(200);
@@ -113,7 +113,7 @@ describe("D8: registrations and duplicates", () => {
   });
 });
 
-describe("D9: eligibility", () => {
+describe("eligibility", () => {
   it("splits the seed into eligible, flagged and rejected with readable reasons", async () => {
     const res = await api().post(`/api/admin/events/${E}/eligibility/run`).set(bearer(org)).send({});
     expect(res.status).toBe(200);
@@ -148,7 +148,7 @@ describe("D9: eligibility", () => {
   });
 });
 
-describe("D12: allotment", () => {
+describe("allotment", () => {
   it("places everyone with zero capacity violations and every team together", async () => {
     const res = await api().post(`/api/admin/events/${E}/allotment/run`).set(bearer(org));
     expect(res.status).toBe(200);
@@ -201,7 +201,7 @@ describe("D12: allotment", () => {
   });
 });
 
-describe("D14: check-in by name", () => {
+describe("check-in by name", () => {
   const route = () => `/api/admin/events/${E}/checkins`;
   let person: { id: string; name: string; seat: string };
 
@@ -241,7 +241,7 @@ describe("D14: check-in by name", () => {
   });
 });
 
-describe("D15: live stats", () => {
+describe("live stats", () => {
   it("dashboard numbers match a manual count", async () => {
     await stats.flushAll();
     await stats.recompute(E);
@@ -271,7 +271,7 @@ describe("D15: live stats", () => {
   });
 });
 
-describe("D12: rebalance after a slot ends", () => {
+describe("rebalance after a slot ends", () => {
   it("frees no-show seats once the slot plus grace period is over", async () => {
     const slot = col(E, "slots").doc("slot1");
     await slot.update({ endAt: Timestamp.fromMillis(Date.now() - 2 * 3600_000) });
@@ -287,7 +287,7 @@ describe("D12: rebalance after a slot ends", () => {
   });
 });
 
-describe("D12: rebalance seats late arrivals with their team", () => {
+describe("rebalance seats late arrivals with their team", () => {
   it("a late arrival without a seat joins the room of a teammate who's already in", async () => {
     const slot = col(E, "slots").doc("slot2");
     const team = (await col(E, "participants").where("slotId", "==", "slot2").get()).docs.filter((p) => p.get("teamId") && p.get("roomId"));

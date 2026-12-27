@@ -10,7 +10,7 @@ import { parseBody, parseQuery } from "../../core/validate.js";
 import { lockTeams } from "./lock.js";
 import { addMemberTx, removeMemberTx } from "./membership.js";
 
-// Teams, admin side (plan D10). Mounted under /api/admin/events/:eventId.
+// Teams, admin side. Mounted under /api/admin/events/:eventId.
 
 export const teamsRouter = Router({ mergeParams: true });
 

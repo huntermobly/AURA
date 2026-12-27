@@ -6,7 +6,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 
-// Judge panel (plan A22), built for tablets: assigned teams with progress,
+// Judge panel, built for tablets: assigned teams with progress,
 // submission viewer (deck and demo video, both files on the local server) and
 // the rubric scoring form.
 

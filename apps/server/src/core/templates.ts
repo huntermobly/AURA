@@ -1,7 +1,7 @@
 import { COL, type Channel } from "@aura/shared";
 import { FieldValue, db } from "./db.js";
 
-// Default message templates for every message the server queues (plan D19).
+// Default message templates for every message the server queues.
 // {{var}} placeholders are filled from the outbox message's vars by the delivery
 // worker (messages/delivery.ts) using render(). Organizers can edit them; defaults never overwrite edits.
 

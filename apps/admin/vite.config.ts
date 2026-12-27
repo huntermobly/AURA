@@ -5,7 +5,7 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     react(),
-    // Installable, with the app's own files cached (plan A1). The data always
+    // Installable, with the app's own files cached. The data always
     // comes from the local server.
     VitePWA({
       registerType: "autoUpdate",

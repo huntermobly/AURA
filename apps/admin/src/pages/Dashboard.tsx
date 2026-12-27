@@ -6,7 +6,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi, useNow } from "../lib/hooks";
 import { fmtTime, pct } from "../lib/format";
 
-// Live dashboard (plan A5): the counters the server keeps up to date, fetched
+// Live dashboard: the counters the server keeps up to date, fetched
 // again every 10 seconds.
 
 interface LiveStats {

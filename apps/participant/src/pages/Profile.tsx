@@ -26,7 +26,7 @@ const prefs = [
 ]
 const channels = ['App'] as const
 
-/** Edit profile, notification preferences, GitHub, theme/language, sign out (plan S14). */
+/** Edit profile, notification preferences, GitHub, theme/language, sign out. */
 export default function Profile() {
   const navigate = useNavigate()
   const { prompt } = useUI()

@@ -5,7 +5,7 @@ import { col } from "../../core/events.js";
 import { enqueueMany } from "../../core/outbox.js";
 import { formatWhen } from "../../core/time.js";
 
-// Overdue rewards and complaint escalation (plan D26). Both run from cron.
+// Overdue rewards and complaint escalation. Both run from cron.
 
 /** Organizers of an event: who gets told about overdue rewards and escalations. */
 export async function organizerUids(eventId: string) {

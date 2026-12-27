@@ -5,7 +5,7 @@ import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 import { AudienceCount, audienceText, useRoomsAndTeams } from "./Schedule";
 
-// Announcements composer (plan A17): audience picker, preview, emergency toggle
+// Announcements composer: audience picker, preview, emergency toggle
 // (with a confirmation), sent history with seen percentage.
 
 interface Sent extends Record<string, unknown> {

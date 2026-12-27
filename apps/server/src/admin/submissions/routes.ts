@@ -6,7 +6,7 @@ import { col, eventRef, getEvent } from "../../core/events.js";
 import { badRequest, forbidden, isoToTs, notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 
-// Submissions, admin side (plan D23). Teams submit in the student app.
+// Submissions, admin side. Teams submit in the student app.
 // Mounted under /api/admin/events/:eventId.
 
 export const submissionsRouter = Router({ mergeParams: true });

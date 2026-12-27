@@ -5,7 +5,7 @@ import { useAction, useAllPages, useApi } from "../lib/hooks";
 import { fmtDate, fmtTime } from "../lib/format";
 import type { ParticipantRow } from "./Participants";
 
-// Slots and rooms (plan A11): slot editor, room editor, "Run allotment" with a
+// Slots and rooms: slot editor, room editor, "Run allotment" with a
 // summary, the room board (move people between rooms with a reason), and the
 // rebalance log.
 

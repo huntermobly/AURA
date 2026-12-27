@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes }
 import { localKeys } from "./localKeys.js";
 
 // Emails are stored encrypted (AES-256-GCM) next to a keyed hash used for
-// lookups and duplicate checks (plan D3).
+// lookups and duplicate checks.
 
 function encKey(): Buffer {
   const key = Buffer.from(localKeys().dataEncKey, "base64");
@@ -46,7 +46,7 @@ export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");
 }
 
-/** Hides most of an email for volunteers (plan D29). */
+/** Hides most of an email for volunteers. */
 export function mask(value: string): string {
   const at = value.indexOf("@");
   if (at > 0) return `${value[0]}***${value.slice(at)}`;

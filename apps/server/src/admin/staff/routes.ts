@@ -18,7 +18,7 @@ import { badRequest, conflict, forbidden, notFound } from "../../core/http.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 import { z } from "zod";
 
-// Staff and roles (plan D5). Mounted at /api/admin/staff.
+// Staff and roles. Mounted at /api/admin/staff.
 
 export const staffRouter = Router();
 

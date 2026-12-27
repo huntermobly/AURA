@@ -5,7 +5,7 @@ import { useEvent, type EventDoc } from "../lib/event";
 import { useAction } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 
-// Event setup wizard (plan A4): basics → mode → team rules → tracks and rounds →
+// Event setup wizard: basics → mode → team rules → tracks and rounds →
 // eligibility → deadlines → review. The super admin creates events; organizers edit theirs.
 
 const STEPS = ["Basics", "Mode", "Team rules", "Tracks & rounds", "Eligibility", "Deadlines", "Review"] as const;

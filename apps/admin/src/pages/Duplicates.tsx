@@ -5,7 +5,7 @@ import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 import { ParticipantDrawer } from "./Participants";
 
-// Duplicates review (plan A7): the two records side by side; merge or dismiss
+// Duplicates review: the two records side by side; merge or dismiss
 // with a reason.
 
 interface Dup {

@@ -5,7 +5,7 @@ import { enqueueMany, type EnqueueInput } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
 import { runEligibility } from "../eligibility/engine.js";
 
-// Team lock at the deadline (plan D10). Runs from cron every minute; safe to
+// Team lock at the deadline. Runs from cron every minute; safe to
 // run twice because it stops once teamsLockedAt is set.
 
 export async function lockTeamsIfDue(eventId: string, now = Timestamp.now()): Promise<boolean> {

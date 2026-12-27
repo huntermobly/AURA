@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp, db } from "../core/db.js";
 import { col } from "../core/events.js";
 
-// JourneyLink travel circles (plan M10): people travelling from the same or a
+// JourneyLink travel circles: people travelling from the same or a
 // nearby city, by the same mode, arriving within a few hours of each other.
 
 /** Cities that count as one place for meeting up. Lowercase, no spaces. */

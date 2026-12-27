@@ -6,7 +6,7 @@ import { col, page } from "../../core/events.js";
 import { isoToTs } from "../../core/http.js";
 import { parseQuery } from "../../core/validate.js";
 
-// Audit log viewer (plan A26). Mounted under /api/admin/events/:eventId.
+// Audit log viewer. Mounted under /api/admin/events/:eventId.
 
 export const auditRouter = Router({ mergeParams: true });
 

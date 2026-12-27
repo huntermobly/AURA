@@ -5,7 +5,7 @@ import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 import { useCountdown } from "./Teams";
 
-// Problem statements (plan A16): per track, with a release time, countdown and
+// Problem statements: per track, with a release time, countdown and
 // preview. Participants can only read a problem once it's released.
 
 interface Problem {

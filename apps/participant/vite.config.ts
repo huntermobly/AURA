@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Installable, with the app shell cached so the app opens and shows saved pages when the server is stopped (plan S1).
+    // Installable, with the app shell cached so the app opens and shows saved pages when the server is stopped.
     VitePWA({
       registerType: "autoUpdate",
       manifest: {

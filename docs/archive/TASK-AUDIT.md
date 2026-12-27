@@ -2,7 +2,7 @@
 
 > **Old plan, kept as a record.** It describes the first, online version, when AURA was called HACKOS. Firebase, phone sign-in, digital IDs, QR scanning, WhatsApp, AI, cloud storage and hosting are all gone: AURA runs only on your own computer, with a local SQL database. For the app as it is today, read the [README](../../README.md) and the [status page](../STATUS.md).
 
-Checked against all four individual task files on 31 October 2026. A file or
+Checked against the four task lists of the first version on 31 October 2026. A file or
 screen existing is not treated as proof that its “Done when” condition passed.
 
 ## Verification performed
@@ -11,7 +11,7 @@ screen existing is not treated as proof that its “Done when” condition passe
 - Admin and participant production builds passed.
 - Full Firebase Auth/Firestore emulator suite passed (135/135).
 
-## Divyam_HACKOS_Tasks.md — D1–D30
+## Admin API — D1–D30
 
 - **D1–D29: implemented, acceptance pending.** Matching modules, routes, rules,
   scripts and tests exist, but all emulator/live “Done when” flows were not rerun.
@@ -21,7 +21,7 @@ screen existing is not treated as proof that its “Done when” condition passe
 - **D30: not verified.** Deployment/handoff files exist; a running deployment and
   completed handoff cannot be proven locally.
 
-## Aman_HACKOS_Tasks.md — A1–A28
+## Admin app — A1–A28
 
 - **A1–A12 and A14–A27: implemented, acceptance pending.** Corresponding pages,
   routes and components exist and the admin build passes.
@@ -30,7 +30,7 @@ screen existing is not treated as proof that its “Done when” condition passe
 - **A28: not verified.** Configuration exists, but deployment and installed-PWA
   checks are not proven.
 
-## Manthan_HACKOS_Tasks.md — M1–M21
+## Participant API — M1–M21
 
 - **M1:** implemented; emulator route acceptance pending.
 - **M2:** implemented; spare-SIM scan and restart-without-rescan test pending.
@@ -62,7 +62,7 @@ screen existing is not treated as proof that its “Done when” condition passe
 - **M21: partial.** Route inventory exists; complete request/response examples for
   every `/api/p/*` route are missing.
 
-## Samrat_HACKOS_Tasks.md — S1–S17
+## Participant app — S1–S17
 
 The participant frontend was intentionally requested as a dummy. Mock screens do
 not count as completed production tasks.
@@ -84,6 +84,6 @@ not count as completed production tasks.
 ## Phase status
 
 - **Phase 1:** not signed off; emulator, scanner and deployment checks remain.
-- **Phase 2:** not complete; Manthan has partial items and the frontend is a dummy.
+- **Phase 2:** not complete; the participant API has partial items and the frontend is a dummy.
 - **Phase 3:** not complete; staging, bug bash, edge cases, demo setup and rehearsals
   have no completion evidence.

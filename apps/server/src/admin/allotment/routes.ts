@@ -9,7 +9,7 @@ import { stats } from "../../core/stats.js";
 import { parseBody } from "../../core/validate.js";
 import { moveParticipant, rebalanceDueSlots, runAllotment } from "./allotment.service.js";
 
-// Arrival slots, rooms and allotment (plan D12).
+// Arrival slots, rooms and allotment.
 // Mounted under /api/admin/events/:eventId.
 
 export const allotmentRouter = Router({ mergeParams: true });

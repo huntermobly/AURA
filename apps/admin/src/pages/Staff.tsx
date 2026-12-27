@@ -7,7 +7,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { label } from "../lib/format";
 
-// Staff management (plan A3): create, list, change role, set a password, disable.
+// Staff management: create, list, change role, set a password, disable.
 
 interface StaffRow extends Record<string, unknown> {
   uid: string;

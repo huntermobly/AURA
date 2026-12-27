@@ -3,7 +3,7 @@ import { COL } from "@aura/shared";
 import { db } from "./db.js";
 import { col } from "./events.js";
 
-// Who an announcement or schedule change reaches (plan D16, D18).
+// Who an announcement or schedule change reaches.
 // Participants who were merged away or withdrew are never included.
 
 const PARTICIPANT_FIELD = { track: "track", room: "roomId", team: "teamId" } as const;

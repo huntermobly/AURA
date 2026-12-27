@@ -8,7 +8,7 @@ import { clearUploads, storeFile } from "../../apps/server/src/core/uploads.js";
 import { avatarSvg, deckPdf } from "./demo-files.js";
 import { seedExtras } from "./seed-extras.js";
 
-// Realistic seed data for the local database (plan D7): 1 event, 200 participants
+// Realistic seed data for the local database: 1 event, 200 participants
 // (with planted duplicates and ineligible people), 50 teams, 10 rooms,
 // 6 arrival slots, 5 mentors, 5 judges, 10 volunteers, a rubric and sample
 // submissions with a small deck each. Pictures and decks are made here, so it
@@ -66,7 +66,7 @@ const FIRST = [
   "Siddharth",
   "Tanvi",
   "Nikhil",
-  "Aman",
+  "Varun",
   "Divya",
   "Harsh",
   "Manav",
@@ -178,7 +178,7 @@ export interface SeedSummary {
   ineligible: { uid: string; why: string }[];
   staff: { role: string; email: string; uid: string }[];
   password: string;
-  /** The judge who scores 3 points lower than everyone else (D24 outlier). */
+  /** The judge who scores 3 points lower than everyone else, so the results page flags them. */
   harshJudge: string;
 }
 

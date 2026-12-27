@@ -77,7 +77,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | GET | `/api/public/health` | `{ status, database }` |
 | GET | `/uploads/…` | Uploaded files. The names can't be guessed. |
 
-### Staff (D5) — `/api/admin/staff`
+### Staff — `/api/admin/staff`
 
 | Method | Path | Who | Body / notes |
 |---|---|---|---|
@@ -87,7 +87,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | POST | `/:uid/disable` | O | `{ disabled, reason }`. Signs the person out everywhere. |
 | PUT | `/:uid/password` | O | `{ password }` (at least 8 characters). Signs the person out everywhere. Only SA for an organizer. |
 
-### Events (D6) — `/api/admin/events`
+### Events — `/api/admin/events`
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -104,7 +104,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 |---|---|---|---|
 | PUT | `content` | O | Replaces the event's `content`: `{ venue, tagline, rulesUrl, rules[], prizes[{ place, prize, tone }], alumni[{ name, year, now }], map: { imageUrl, markers[{ layer: rooms\|food\|wash\|mentor\|gate, label, x, y }] } }`. `x`/`y` are percentages of the map image. The map image and the rules PDF must be uploaded through `uploads/venue`. Shown in the student app; edited on Overview → Participant page. |
 
-**Registrations and duplicates (D8)**
+**Registrations and duplicates**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -117,14 +117,14 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | POST | `duplicates/:id/merge` | O | `{ reason }` → `{ kept, merged }`. Keeps the earlier registration. |
 | POST | `duplicates/:id/dismiss` | O | `{ reason }` |
 
-**Eligibility (D9)**
+**Eligibility**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `eligibility/run` | O | `{ uid? }` → `{ eligible, flagged, rejected, changed, skipped }`. Overrides are kept. |
 | POST | `participants/:uid/eligibility` | O | `{ result, reason }` — manual override. |
 
-**Teams (D10)**
+**Teams**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -136,7 +136,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | DELETE | `teams/:teamId/members/:uid` | O | `{ reason }` force remove. |
 | POST | `teams/lock` | O | Lock now instead of waiting for the deadline (a cron job locks at `deadlines.teamLock`). |
 
-**Waitlist and replacements (D11)**
+**Waitlist and replacements**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -148,7 +148,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | POST | `waitlist/recompute` | O | |
 | POST | `waitlist/:uid/offer` | O | Sets `offerExpiresAt` (same window as replacement invites); unanswered offers expire by cron. |
 
-**Slots, rooms, allotment (D12)**
+**Slots, rooms, allotment**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -160,7 +160,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | POST | `allotment/rebalance` | O | Also runs every 5 minutes by cron. |
 | POST | `participants/:uid/move` | O | `{ roomId, reason }` |
 
-**Check-in (D14)**
+**Check-in**
 
 A volunteer finds the person by name (`participants?name=`) and checks them in.
 
@@ -170,14 +170,14 @@ A volunteer finds the person by name (`participants?name=`) and checks them in.
 | POST | `checkins` | V, O | `{ participantId, note? }` → `201 { ok, name, room, seat }`. 409 when they are already checked in, withdrew or were rejected. |
 | POST | `checkins/:id/undo` | O | `{ reason }`. The entry stays in the list, marked as undone. |
 
-**Stats (D15)**
+**Stats**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `stats` | O | The live counts. The dashboard asks for them every 10 seconds. |
 | POST | `stats/recompute` | O | Full recount. Also runs nightly at 03:00 IST. |
 
-**Schedule (D16)**
+**Schedule**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -187,7 +187,7 @@ A volunteer finds the person by name (`participants?name=`) and checks them in.
 | DELETE | `schedule/:id` | O | Sends a cancellation. |
 | POST | `schedule/preview-audience` | O | `{ audience }` → `{ count }` for the "who will be notified" preview. |
 
-**Problem statements (D17)**
+**Problem statements**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -196,7 +196,7 @@ A volunteer finds the person by name (`participants?name=`) and checks them in.
 | DELETE | `problems/:id` | O | Not after release. |
 | POST | `problems/:id/release` | O | Release now. Otherwise a cron job releases at `releaseAt` and notifies the track. |
 
-**Announcements (D18)**
+**Announcements**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -204,7 +204,7 @@ A volunteer finds the person by name (`participants?name=`) and checks them in.
 | POST | `announcements` | O | `{ title, body, audience, emergency }` → `{ id, recipients, queued }`. Emergency = priority 0. |
 | POST | `announcements/preview-audience` | O | `{ audience }` → `{ count }` |
 
-**Messages (D19)**
+**Messages**
 
 Messages wait in the outbox until the server delivers them inside the student app
 (`messages/delivery.ts`, every 3 seconds).
@@ -219,7 +219,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | PUT | `/api/admin/templates/:id` | O | `{ channel, body }` |
 | POST | `/api/admin/templates/defaults` | O | Creates missing defaults (also done at server start). |
 
-**Mentors (D20)**
+**Mentors**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | PATCH | `mentor-slots/:id/notes` | O, the mentor | `{ notes }` |
 | GET | `teams/:teamId/progress` | O, M | `{ progress, mentorNotes }` |
 
-**Volunteer operations (D21)**
+**Volunteer operations**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -244,7 +244,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | POST | `food/claim` | V, O | `{ participantId, mealId, counter }` → `{ ok, name, meal }`. 409 when the person isn't checked in, 409 `ALREADY_CLAIMED` (with `details.claimedAt/counter`), 409 `MEAL_NOT_ACTIVE`. |
 | GET | `food/stats` | O | Claims per meal. |
 
-**Judging (D22, D24)**
+**Judging**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -261,7 +261,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | POST | `results/visibility` | O | `{ visible }` |
 | POST | `results/publish` | O | Makes the leaderboard visible and notifies everyone. |
 
-**Submissions (D23)**
+**Submissions**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -269,7 +269,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | GET | `submissions` | O; J (assigned) | Summary list. |
 | GET | `submissions/:teamId` | O; J (assigned) | Full record with `versions`. |
 
-**Certificates (D25)**
+**Certificates**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -278,7 +278,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | GET | `/api/public/certificates/:id` | public | `{ valid, type, name, eventName, rank, teamName, issuedAt }` |
 | GET | `/api/public/certificates/:id/pdf` | public | The PDF, generated on demand. |
 
-**RewardLink, complaints, ratings (D26)**
+**RewardLink, complaints, ratings**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -292,7 +292,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | GET | `ratings` | O | `{ count, averages, items }` |
 | POST | `ratings/:uid/response` | O | `{ response }` |
 
-**Exports and analytics (D27, D28)**
+**Exports and analytics**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|

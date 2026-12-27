@@ -8,7 +8,7 @@ import { notFound } from "../../core/http.js";
 import { parseBody } from "../../core/validate.js";
 import { issueCertificates, loadCertificate, renderCertificate } from "./certificates.js";
 
-// Certificates (plan D25).
+// Certificates.
 
 /** Admin: /api/admin/events/:eventId/certificates */
 export const certificatesRouter = Router({ mergeParams: true });

@@ -10,7 +10,7 @@ import { col, getEvent } from "../../core/events.js";
 import { notFound } from "../../core/http.js";
 import { analytics } from "../analytics/analytics.js";
 
-// Exports (plan D27): CSV files read straight from the database, organizer only.
+// Exports: CSV files read straight from the database, organizer only.
 // Mounted under /api/admin/events/:eventId.
 
 export const exportsRouter = Router({ mergeParams: true });

@@ -5,7 +5,7 @@ import { useAction, useApi } from "../lib/hooks";
 import { fmtTime } from "../lib/format";
 import { api } from "../api/client";
 
-// Schedule editor (plan A15): timeline view, create and edit sessions with an
+// Schedule editor: timeline view, create and edit sessions with an
 // audience, and a "who will be notified" preview before saving.
 
 interface Item {

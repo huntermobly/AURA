@@ -5,7 +5,7 @@ import { resolveAudience } from "../../core/audience.js";
 import { col } from "../../core/events.js";
 import { enqueueMany } from "../../core/outbox.js";
 
-// Announcements (plan D18).
+// Announcements.
 
 /**
  * Saves the announcement, then fans it out: one outbox message per recipient

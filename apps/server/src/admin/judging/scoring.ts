@@ -6,7 +6,7 @@ import { col, eventRef } from "../../core/events.js";
 import { badRequest, conflict, forbidden, notFound } from "../../core/http.js";
 import { enqueueMany } from "../../core/outbox.js";
 
-// Scoring, leaderboard and results (plan D24).
+// Scoring, leaderboard and results.
 
 export const OUTLIER_Z = 1.5;
 /** A judge is only flagged when they are also at least this many points (of 100) away from the others. */

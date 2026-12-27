@@ -3,7 +3,7 @@ import { DOC } from "@aura/shared";
 import { db } from "../../src/core/db.js";
 import { api, auditFor, bearer, eventBody, resetDatabase, tokenFor } from "./helpers.js";
 
-// D3 (server skeleton) and D6 (event setup).
+// Roles, the audit log and event setup.
 
 let superToken: string;
 
@@ -12,7 +12,7 @@ beforeAll(async () => {
   superToken = await tokenFor("super1", { role: "superadmin", eventId: "*" });
 });
 
-describe("D3: auth, roles and audit", () => {
+describe("auth, roles and audit", () => {
   it("health is public", async () => {
     const res = await api().get("/api/public/health");
     expect(res.status).toBe(200);
@@ -54,7 +54,7 @@ describe("D3: auth, roles and audit", () => {
   });
 });
 
-describe("D6: event setup", () => {
+describe("event setup", () => {
   it("creates an event with its stats document and an audit entry", async () => {
     const res = await api().post("/api/admin/events").set(bearer(superToken)).send(eventBody({ code: "CORE26" }));
     expect(res.status).toBe(201);
@@ -83,7 +83,7 @@ describe("D6: event setup", () => {
   });
 });
 
-describe("A26: audit log listing", () => {
+describe("audit log listing", () => {
   it("lists entries newest first with filters, for organizers only", async () => {
     const created = await api().post("/api/admin/events").set(bearer(superToken)).send(eventBody());
     const eventId = created.body.id as string;

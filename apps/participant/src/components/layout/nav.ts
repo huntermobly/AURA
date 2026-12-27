@@ -33,7 +33,7 @@ export const navSections: NavSection[] = [
 export const profileItem: NavItem = { to: '/profile', key: 'nav.profile', icon: UserRound }
 export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), profileItem]
 
-/** Bottom navigation on phones (build plan S1: mobile-first with bottom nav). */
+/** Bottom navigation on phones. */
 export const mobileTabs: NavItem[] = [
   allNavItems[0], // home
   allNavItems.find((i) => i.to === '/team')!,

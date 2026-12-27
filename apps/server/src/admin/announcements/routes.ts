@@ -6,7 +6,7 @@ import { col } from "../../core/events.js";
 import { parseBody } from "../../core/validate.js";
 import { sendAnnouncement } from "./announcements.js";
 
-// Announcements (plan D18). Mounted under /api/admin/events/:eventId.
+// Announcements. Mounted under /api/admin/events/:eventId.
 
 export const announcementsRouter = Router({ mergeParams: true });
 

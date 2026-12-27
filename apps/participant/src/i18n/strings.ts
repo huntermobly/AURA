@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { hi as hiText } from './hi'
 
 /**
- * Hindi/English (build plan S15). Navigation and shared UI use keys: t('key').
+ * Hindi/English. Navigation and shared UI use keys: t('key').
  * Every other screen string is written in English and wrapped in tr('…'); its
  * Hindi lives in ./hi.ts under the same English text (English is the fallback).
  */

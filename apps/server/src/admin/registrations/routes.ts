@@ -23,7 +23,7 @@ import { overrideEligibility, runEligibility } from "../eligibility/engine.js";
 import { detectDuplicates, dismissDuplicate, mergeDuplicate } from "./duplicates.js";
 import { importRegistrations } from "./import.js";
 
-// Registrations, duplicates and eligibility (plan D8, D9).
+// Registrations, duplicates and eligibility.
 // Mounted under /api/admin/events/:eventId.
 
 export const registrationsRouter = Router({ mergeParams: true });
@@ -51,7 +51,7 @@ registrationsRouter.get("/participants/:uid", requireRole("organizer", "voluntee
   ]);
   if (!p.exists) throw notFound("Participant");
 
-  // Volunteers only ever see masked contact details (plan D29).
+  // Volunteers only ever see masked contact details.
   const show = (enc?: string) => {
     if (!enc) return null;
     const plain = decrypt(enc);

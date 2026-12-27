@@ -27,7 +27,7 @@ async function cropPhoto(file: Blob, zoom: number): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Could not read the photo")))), 'image/jpeg', 0.8))
 }
 
-/** /onboarding: profile form after the first login (plan S2, M6). */
+/** /onboarding: profile form after the first login. */
 export default function Onboarding() {
   const navigate = useNavigate()
   const qc = useQueryClient()

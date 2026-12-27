@@ -4,7 +4,7 @@ import { useEvent } from "../lib/event";
 import { useAction, usePaged } from "../lib/hooks";
 import type { ParticipantRow } from "./Participants";
 
-// Eligibility review (plan A8): flagged and rejected lists with reasons,
+// Eligibility review: flagged and rejected lists with reasons,
 // override with a reason, and "Re-run rules".
 
 export function Eligibility() {

@@ -4,7 +4,7 @@ import { useEvent } from "../lib/event";
 import { useAction, useApi, usePaged } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
 
-// Messages (plan A18): queued/sent/failed counts, failures with retry, message
+// Messages: queued/sent/failed counts, failures with retry, message
 // history search, and message templates. Messages are delivered inside the
 // student app; nothing is sent out of this computer.
 

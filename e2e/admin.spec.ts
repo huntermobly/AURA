@@ -45,7 +45,7 @@ async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-test("A2: each role lands on its own home screen and only sees its own menu", async ({ browser }) => {
+test("each role lands on its own home screen and only sees its own menu", async ({ browser }) => {
   for (const [email, home, heading, notInMenu] of [
     ["organizer1@aura.test", "/dashboard", "Live dashboard", null],
     ["mentor1@aura.test", "/mentor", "My mentoring", "Live dashboard"],

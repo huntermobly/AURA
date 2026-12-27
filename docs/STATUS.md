@@ -1,6 +1,6 @@
 # What works today
 
-This page replaces the earlier checklists, which disagreed with each other. Those are kept in [archive/](archive/), and the original plan and task lists in [../collabs/](../collabs/). They describe features that no longer exist.
+This page replaces the earlier checklists, which disagreed with each other. Those are kept in [archive/](archive/). They describe features that no longer exist.
 
 ## Student app
 

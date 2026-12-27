@@ -7,7 +7,7 @@ import { errorMessage, useApi } from "../lib/hooks";
 import { fmtTime, label, pct } from "../lib/format";
 import { useToast } from "../ui/ToastContext";
 
-// Exports and analytics (plan A25): a button for every CSV and the PDF summary;
+// Exports and analytics: a button for every CSV and the PDF summary;
 // analytics charts.
 
 const CSVS: [string, string][] = [

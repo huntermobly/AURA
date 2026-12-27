@@ -1,6 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 
-// Certificate PDFs (plan D25), generated on demand: nothing is stored.
+// Certificate PDFs, generated on demand: nothing is stored.
 
 export interface CertificatePdfInput {
   certId: string;
