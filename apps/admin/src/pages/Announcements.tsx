@@ -62,7 +62,7 @@ export function Announcements() {
           </div>
         </Panel>
         <Panel title="Preview">
-          <div className={`phone-preview ${a.emergency ? "emergency" : ""}`}>
+          <div className={`message-preview ${a.emergency ? "emergency" : ""}`}>
             <div className="bubble">
               <b>
                 {a.emergency ? "⚠ " : ""}

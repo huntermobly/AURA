@@ -1,12 +1,12 @@
 import { useState, type MouseEvent } from "react";
-import { EventContent, type MapMarker } from "@hackos/shared";
-import { Field, ListInput, PageIntro, Panel } from "../components/common";
+import { EventContent, type MapMarker } from "@aura/shared";
+import { Dialog, Field, ListInput, PageIntro, Panel } from "../components/common";
 import { uploadFile } from "../api/client";
 import { useEvent } from "../lib/event";
 import { errorMessage, useAction } from "../lib/hooks";
 import { useToast } from "../ui/ToastContext";
 
-// What participants see in the student app: venue and help details, rules,
+// What participants see in the student app: venue, rules,
 // prizes, alumni and the venue map. Saved on the event as `content`.
 
 const LAYERS: { id: MapMarker["layer"]; label: string; color: string }[] = [
@@ -31,6 +31,7 @@ export function Content() {
     setC(saved);
   }
   const [layer, setLayer] = useState<MapMarker["layer"]>("rooms");
+  const [marker, setMarker] = useState<{ x: number; y: number; label: string } | null>(null);
   const [uploading, setUploading] = useState<"map" | "rules" | null>(null);
   const set = <K extends keyof EventContent>(k: K, v: EventContent[K]) => setC({ ...c, [k]: v });
 
@@ -51,11 +52,15 @@ export function Content() {
 
   const addMarker = (e: MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const name = window.prompt(`Label for this ${LAYERS.find((l) => l.id === layer)!.label.toLowerCase()} (use the exact room name for rooms)`)?.trim();
-    if (!name) return;
+
     const x = Math.round(((e.clientX - box.left) / box.width) * 1000) / 10;
     const y = Math.round(((e.clientY - box.top) / box.height) * 1000) / 10;
-    set("map", { ...c.map, markers: [...c.map.markers, { layer, label: name.slice(0, 40), x, y }] });
+    setMarker({ x, y, label: "" });
+  };
+  const saveMarker = () => {
+    if (!marker?.label.trim()) return;
+    set("map", { ...c.map, markers: [...c.map.markers, { layer, label: marker.label.trim(), x: marker.x, y: marker.y }] });
+    setMarker(null);
   };
 
   const save = () => {
@@ -69,7 +74,7 @@ export function Content() {
       <PageIntro
         eyebrow="OVERVIEW"
         title="Participant page"
-        subtitle="Venue, help phone, rules, prizes, alumni and the venue map shown in the student app."
+        subtitle="Venue, rules, prizes, alumni and the venue map shown in the student app."
         actions={
           <button className="primary" disabled={busy || !base} onClick={save}>
             Save changes
@@ -78,14 +83,12 @@ export function Content() {
       />
 
       <div className="split-panels">
-        <Panel title="Venue and help">
+        <Panel title="Venue and rules">
           <div className="form-grid tight">
             <Field label="Venue">
               <input value={c.venue} onChange={(e) => set("venue", e.target.value)} placeholder="e.g. TSEC, Bandra West, Mumbai" />
             </Field>
-            <Field label="Help phone" hint="Venue doctor or emergency number on the help desk">
-              <input value={c.helpPhone} onChange={(e) => set("helpPhone", e.target.value)} placeholder="+91 22 0000 0000" />
-            </Field>
+
             <Field label="Full rules (PDF)" hint={c.rulesUrl ? "Students see it after you save." : "Up to 5 MB"}>
               <div className="inline-row">
                 <label className="secondary">
@@ -204,7 +207,7 @@ export function Content() {
               return (
                 <tr key={i}>
                   <td><input aria-label="Name" value={a.name} onChange={edit("name")} /></td>
-                  <td><input aria-label="Edition" value={a.year} onChange={edit("year")} placeholder="HACKOS 2025 · Winner" /></td>
+                  <td><input aria-label="Edition" value={a.year} onChange={edit("year")} placeholder="AURA 2025 · Winner" /></td>
                   <td><input aria-label="Now" value={a.now} onChange={edit("now")} placeholder="SDE at Microsoft" /></td>
                   <td><button className="text-button danger-text" onClick={() => set("alumni", c.alumni.filter((_, j) => j !== i))}>Remove</button></td>
                 </tr>
@@ -213,6 +216,25 @@ export function Content() {
           </tbody>
         </table>
       </Panel>
+      {marker && (
+        <Dialog title={`Add: ${LAYERS.find((l) => l.id === layer)!.label}`} onClose={() => setMarker(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveMarker();
+            }}
+          >
+            <Field label="Label" hint={layer === "rooms" ? "Use the exact room name, so students can find their room." : undefined}>
+              <input autoFocus maxLength={40} value={marker.label} onChange={(e) => setMarker({ ...marker, label: e.target.value })} />
+            </Field>
+            <div className="dialog-actions">
+              <button className="primary" disabled={!marker.label.trim()}>
+                Add to the map
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
     </div>
   );
 }

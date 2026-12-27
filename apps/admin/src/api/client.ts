@@ -1,5 +1,5 @@
-import { uploadProblem, type UploadFolder } from "@hackos/shared/local";
-import { auth } from "../firebase";
+import { uploadProblem, type UploadFolder } from "@aura/shared/local";
+import { readToken, saveToken } from "../auth/token";
 import { validateRequestBody } from "./validation";
 
 export class ApiError extends Error {
@@ -11,10 +11,26 @@ export class ApiError extends Error {
 
 type ApiOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const token = await auth.currentUser?.getIdToken();
+/** An admin route (/api/admin). */
+export const api = <T>(path: string, options?: ApiOptions) => call<T>("/api/admin", path, options);
+/** A sign-in route (/api/auth). */
+export const authApi = <T>(path: string, options?: ApiOptions) => call<T>("/api/auth", path, options);
+
+function send(url: string, init: RequestInit) {
+  return fetch(url, init).catch(() => {
+    throw new ApiError("The local server isn’t answering. Start it with “pnpm dev”.", 0, "OFFLINE");
+  });
+}
+
+/** This sign-in has ended (signed out elsewhere, or too old). */
+function dropIfEnded(status: number, used: string | null) {
+  if (status === 401 && used && used === readToken()) saveToken(null);
+}
+
+async function call<T>(root: string, path: string, options: ApiOptions = {}): Promise<T> {
+  const token = readToken();
   const requestBody = options.body === undefined ? undefined : validateRequestBody(path, options.body);
-  const response = await fetch(`/api/admin${path}`, {
+  const response = await send(`${root}${path}`, {
     ...options,
     headers: {
       Accept: "application/json",
@@ -28,6 +44,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (response.status === 204) return undefined as T;
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {
+    dropIfEnded(response.status, token);
     const error = contentType.includes("json") ? await response.json() as { message?: string; error?: string; details?: unknown } : null;
     throw new ApiError(error?.message || `Request failed (${response.status})`, response.status, error?.error, error?.details);
   }
@@ -39,12 +56,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 export async function uploadFile(base: string, folder: UploadFolder, file: File): Promise<string> {
   const problem = uploadProblem(folder, file.name, file.size);
   if (problem) throw new Error(problem);
-  const token = await auth.currentUser?.getIdToken();
-  const response = await fetch(`/api/admin${base}/uploads/${folder}?name=${encodeURIComponent(file.name)}`, {
+  const token = readToken();
+  const response = await send(`/api/admin${base}/uploads/${folder}?name=${encodeURIComponent(file.name)}`, {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: file,
   });
+  dropIfEnded(response.status, token);
   const json = (await response.json().catch(() => null)) as { url?: string; message?: string; error?: string } | null;
   if (!response.ok || !json?.url) throw new ApiError(json?.message || `Upload failed (${response.status})`, response.status, json?.error);
   return json.url;

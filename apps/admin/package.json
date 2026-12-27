@@ -1,5 +1,5 @@
 {
-  "name": "@hackos/admin",
+  "name": "@aura/admin",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,15 +11,10 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
-    "@hackos/shared": "workspace:*",
-    "@hackos/ui": "workspace:*",
+    "@aura/shared": "workspace:*",
+    "@aura/ui": "workspace:*",
     "@tanstack/react-query": "^5.105.0",
-    "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
-    "firebase": "^13.1.0",
     "lucide-react": "^1.65.0",
-    "qr-scanner": "^1.4.2",
-    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",
@@ -27,7 +22,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, StatusPill } from "@hackos/ui";
+import { ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton, StatusPill } from "@aura/ui";
 import { useEvent } from "../lib/event";
 import { errorMessage } from "../lib/hooks";
 import { fromLocalInput, label, toLocalInput } from "../lib/format";

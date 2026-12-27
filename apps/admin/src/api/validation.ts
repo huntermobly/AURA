@@ -24,15 +24,16 @@ import {
   ProblemBody,
   RoomBody,
   RatingResponseBody,
-  ResolveCheckinBody,
+  CheckinBody,
+  FoodClaimBody,
   RewardBody,
   RewardProofBody,
   RewardStatusBody,
-  RevokeBody,
+
   RubricBody,
   ScheduleBody,
   ScoreBody,
-  SendEnrollmentBody,
+
   SlotBody,
   SubmissionSettingsBody,
   TaskBody,
@@ -40,10 +41,11 @@ import {
   TeamRequestDecisionBody,
   TicketAssignBody,
   TicketResolveBody,
+  UndoCheckinBody,
   VisibilityBody,
   VolunteerLoginBody,
   WithdrawBody,
-} from "@hackos/shared";
+} from "@aura/shared";
 
 type Parser = { parse: (value: unknown) => unknown };
 
@@ -65,9 +67,8 @@ const rules: [RegExp, Parser][] = [
   [/\/slots(?:\/[^/]+)?$/, SlotBody],
   [/\/rooms(?:\/[^/]+)?$/, RoomBody],
   [/\/waitlist$/, AddWaitlistBody],
-  [/\/enrollment\/send$/, SendEnrollmentBody],
-  [/\/participants\/[^/]+\/(revoke|reissue)$/, RevokeBody],
-  [/\/checkins\/[^/]+\/resolve$/, ResolveCheckinBody],
+  [/\/checkins$/, CheckinBody],
+  [/\/checkins\/[^/]+\/undo$/, UndoCheckinBody],
   [/\/schedule\/preview-audience$/, AudiencePreviewBody],
   [/\/schedule$/, ScheduleBody],
   [/\/problems$/, ProblemBody],
@@ -81,6 +82,7 @@ const rules: [RegExp, Parser][] = [
   [/\/tickets\/[^/]+\/assign$/, TicketAssignBody],
   [/\/tickets\/[^/]+\/resolve$/, TicketResolveBody],
   [/\/food\/config$/, MealsBody],
+  [/\/food\/claim$/, FoodClaimBody],
   [/\/rubric\/[^/]+$/, RubricBody],
   [/\/judges\/[^/]+\/assignments$/, JudgeAssignBody],
   [/\/judges\/auto-assign$/, AutoAssignBody],

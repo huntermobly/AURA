@@ -12,7 +12,7 @@ interface Dup {
   id: string;
   uidA: string;
   uidB: string;
-  matchType: "phone" | "email" | "fuzzy";
+  matchType: "email" | "fuzzy";
   score: number;
   status: string;
 }
@@ -24,7 +24,7 @@ interface Side {
   status: string;
   teamId?: string;
   registeredAt?: string;
-  profile: { email: string | null; phone: string | null; city?: string; year?: number };
+  profile: { email: string | null; city?: string; year?: number };
 }
 
 export function Duplicates() {
@@ -38,7 +38,7 @@ export function Duplicates() {
       <PageIntro
         eyebrow="DATA QUALITY"
         title="Duplicates"
-        subtitle="Same phone or email, or a very similar name at the same college. Merging keeps the earlier registration."
+        subtitle="Same email, or a very similar name at the same college. Merging keeps the earlier registration."
         actions={
           <button className="secondary" disabled={busy} onClick={() => run<{ created: number }>("POST", `${base}/duplicates/detect`, {}, (r) => `${r.created} new possible duplicates`)}>
             Re-run detection
@@ -78,7 +78,7 @@ function DuplicatePair({ dup }: { dup: Dup }) {
     ["Name", (s) => s.name],
     ["College", (s) => s.college],
     ["Email", (s) => s.profile.email],
-    ["Phone", (s) => s.profile.phone],
+
     ["City", (s) => s.profile.city],
     ["Team", (s) => s.teamId ?? "Solo"],
     ["Registered", (s) => fmtDate(s.registeredAt)],

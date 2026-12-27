@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { StaffRole } from "@hackos/shared";
+import type { StaffRole } from "@aura/shared";
 import { DataTable, Dialog, Field, Loader, PageIntro, Panel, ReasonDialog, Status } from "../components/common";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
@@ -83,7 +83,7 @@ export function Staff() {
               { key: "name", label: "Name" },
               { key: "email", label: "Email" },
               { key: "role", label: "Role", render: (r) => label(r.role) },
-              { key: "hasPin", label: "Scanner PIN", render: (r) => (r.role === "volunteer" ? (r.hasPin ? "Issued" : "Not issued") : "—") },
+              { key: "hasPin", label: "Sign-in PIN", render: (r) => (r.role === "volunteer" ? (r.hasPin ? "Issued" : "Not issued") : "—") },
               { key: "disabled", label: "Status", render: (r) => <Status value={r.disabled ? "disabled" : "active"} /> },
             ]}
           />
@@ -105,7 +105,7 @@ export function Staff() {
                   if (r) setPin({ name: selected.name, pin: r.pin });
                 }}
               >
-                {selected.hasPin ? "Issue new PIN" : "Issue scanner PIN"}
+                {selected.hasPin ? "Issue new PIN" : "Issue sign-in PIN"}
               </button>
             )}
             {roles
@@ -136,7 +136,7 @@ export function Staff() {
       {selected && pending?.kind === "disable" && (
         <ReasonDialog
           title={selected.disabled ? `Re-enable ${selected.name}` : `Disable ${selected.name}`}
-          description={selected.disabled ? "They can sign in again." : "They are signed out everywhere and can't sign in or use the scanner."}
+          description={selected.disabled ? "They can sign in again." : "They are signed out everywhere and can't sign in."}
           busy={busy}
           onClose={() => {
             setPending(null);
@@ -146,9 +146,9 @@ export function Staff() {
         />
       )}
       {pin && (
-        <Dialog title={`Scanner PIN for ${pin.name}`} onClose={() => setPin(null)}>
+        <Dialog title={`Sign-in PIN for ${pin.name}`} onClose={() => setPin(null)}>
           <p className="big-code">{pin.pin}</p>
-          <p className="hint">Shown once. Give it to the volunteer privately; issuing a new PIN replaces this one.</p>
+          <p className="hint">Shown once. Give it to the volunteer privately. They sign in with the event code and this PIN; a new PIN replaces it.</p>
         </Dialog>
       )}
     </div>

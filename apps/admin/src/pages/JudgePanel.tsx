@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Field, Loader, PageIntro, Panel, Status } from "../components/common";
 import { useSession } from "../auth/Session";
+import { useRound } from "../components/useRound";
 import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
@@ -44,7 +45,8 @@ export function JudgePanel() {
   const { base } = useEvent();
   const { role, user } = useSession();
   const subs = useApi<{ items: SubRow[] }>(base ? `${base}/submissions` : null);
-  const scores = useApi<{ items: Score[] }>(base ? `${base}/scores` : null);
+  const { round, picker } = useRound();
+  const scores = useApi<{ items: Score[] }>(base ? `${base}/scores?round=${round}` : null);
   const [teamId, setTeamId] = useState<string | null>(null);
   const mine = (scores.data?.items ?? []).filter((s) => role !== "judge" || s.judgeUid === user?.uid);
   const scored = new Map(mine.map((s) => [s.teamId, s]));
@@ -52,7 +54,9 @@ export function JudgePanel() {
 
   return (
     <div className="judge-panel">
-      <PageIntro eyebrow="JUDGING" title="Judge panel" subtitle={subs.data ? `${done} of ${subs.data.items.length} submitted` : undefined} />
+      <PageIntro eyebrow="JUDGING" title="Judge panel" subtitle={subs.data ? `${done} of ${subs.data.items.length} submitted` : undefined}
+        actions={picker}
+      />
       <div className="judge-layout">
         <Panel title="Your teams" className="judge-list">
           <Loader query={subs}>
@@ -77,13 +81,13 @@ export function JudgePanel() {
             )}
           </Loader>
         </Panel>
-        <div className="judge-detail">{teamId ? <Submission teamId={teamId} existing={scored.get(teamId)} /> : <div className="panel blank"><h2>Pick a team</h2><p>Open a team on the left to see their submission and score it.</p></div>}</div>
+        <div className="judge-detail">{teamId ? <Submission teamId={teamId} round={round} existing={scored.get(teamId)} /> : <div className="panel blank"><h2>Pick a team</h2><p>Open a team on the left to see their submission and score it.</p></div>}</div>
       </div>
     </div>
   );
 }
 
-function Submission({ teamId, existing }: { teamId: string; existing?: Score }) {
+function Submission({ teamId, round, existing }: { teamId: string; round: string; existing?: Score }) {
   const { base } = useEvent();
   const sub = useApi<SubDetail>(`${base}/submissions/${teamId}`);
 
@@ -121,7 +125,7 @@ function Submission({ teamId, existing }: { teamId: string; existing?: Score }) 
                 </p>
               )}
             </Panel>
-            <ScoreForm key={`${teamId}:${existing?.total ?? "new"}:${existing?.locked ?? false}`} teamId={teamId} existing={existing} />
+            <ScoreForm key={`${teamId}:${round}:${existing?.total ?? "new"}:${existing?.locked ?? false}`} teamId={teamId} round={round} existing={existing} />
           </div>
         );
       }}
@@ -129,10 +133,10 @@ function Submission({ teamId, existing }: { teamId: string; existing?: Score }) 
   );
 }
 
-function ScoreForm({ teamId, existing }: { teamId: string; existing?: Score }) {
+function ScoreForm({ teamId, round, existing }: { teamId: string; round: string; existing?: Score }) {
   const { base } = useEvent();
   const { role } = useSession();
-  const rubric = useApi<{ criteria: Criterion[] }>(`${base}/rubric/current`);
+  const rubric = useApi<{ criteria: Criterion[] }>(`${base}/rubric/${round}`);
   const { run, busy } = useAction();
   // Initial values come from the saved score; the parent remounts this form
   // (key) when the team or the saved score changes.
@@ -150,7 +154,7 @@ function ScoreForm({ teamId, existing }: { teamId: string; existing?: Score }) {
     run<{ total: number; locked: boolean }>(
       "PUT",
       `${base}/scores/${teamId}${judgeQuery ?? ""}`,
-      { criteria: values, comment: comment || undefined, submit, reason: locked ? reason : undefined, round: "current" },
+      { criteria: values, comment: comment || undefined, submit, reason: locked ? reason : undefined, round },
       (r) => (r.locked ? `Submitted: ${r.total}/100` : `Draft saved: ${r.total}/100`),
     );
 

@@ -1,50 +1,22 @@
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  isSignInWithEmailLink,
-  sendSignInLinkToEmail,
-  signInWithCustomToken,
-  signInWithEmailAndPassword,
-  signInWithEmailLink,
-} from "firebase/auth";
-import { LOCAL } from "@hackos/shared/local";
-import { api } from "../api/client";
-import { auth } from "../firebase";
-import { errorMessage } from "../lib/hooks";
-import { setMeta } from "../scanner/db";
-import { Gauge, Gavel, ScanLine, UsersRound } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import { CalendarCheck, Gauge, Gavel, UsersRound } from "lucide-react";
+import { api, authApi } from "../api/client";
 import { AuraLogo, Brand } from "../components/AuraLogo";
+import { errorMessage } from "../lib/hooks";
+import { useSession } from "./Session";
 
 const POINTS = [
   { icon: Gauge, text: "Live dashboard for the whole event" },
   { icon: UsersRound, text: "Eligibility, teams, waitlist and rescue" },
-  { icon: ScanLine, text: "Offline gate scanner with digital IDs" },
+  { icon: CalendarCheck, text: "Check-in at the gate and meals, by name" },
   { icon: Gavel, text: "Judging, results and reward tracking" },
 ];
 
-// Sign-in (plan A2): email and password, a sign-in link, and the volunteer
-// scanner login (event code + PIN). Everything stays on this computer: no email
-// is sent, so the page shows the link itself.
-
-/** The newest sign-in link the local login service made for this address. */
-async function localSignInLink(email: string): Promise<string | undefined> {
-  const { host, port } = LOCAL.authEmulator;
-  const res = await fetch(`http://${host}:${port}/emulator/v1/projects/${LOCAL.projectId}/oobCodes`);
-  const { oobCodes = [] } = (await res.json()) as { oobCodes?: { email: string; requestType: string; oobLink: string }[] };
-  return oobCodes.filter((c) => c.email.toLowerCase() === email.toLowerCase() && c.requestType === "EMAIL_SIGNIN").at(-1)?.oobLink;
-}
-
-export async function volunteerSignIn(eventCode: string, pin: string) {
-  const r = await api<{ token: string; eventId: string; deviceId: string; name: string }>("/auth/volunteer-login", {
-    method: "POST",
-    body: { eventCode: eventCode.trim().toUpperCase(), pin: pin.trim() },
-  });
-  // The scanner keeps one device ID per phone; the first login sets it.
-  const key = `device:${r.eventId}`;
-  if (!localStorage.getItem(key)) localStorage.setItem(key, r.deviceId);
-  await setMeta(`${r.eventId}:deviceId`, localStorage.getItem(key));
-  await signInWithCustomToken(auth, r.token);
-  return r;
-}
+// Sign-in: email and password, a one-time link, or the volunteer login (event
+// code + PIN). Everything stays on this computer: no email is sent, so the page
+// shows the link itself. The link opens /login?link=….
+type Token = { token: string };
 
 export function Login() {
   const [notice, setNotice] = useState("");
@@ -55,17 +27,19 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
 
+  const { enter } = useSession();
+  const navigate = useNavigate();
+  const opened = useRef(false);
   useEffect(() => {
-    if (!isSignInWithEmailLink(auth, window.location.href)) return;
-    const saved = localStorage.getItem("emailForSignIn") || window.prompt("Confirm your email") || "";
-    signInWithEmailLink(auth, saved, window.location.href)
-      .then(() => {
-        localStorage.removeItem("emailForSignIn");
-        window.history.replaceState({}, "", "/");
-      })
-      .catch((e) => setNotice(errorMessage(e)));
-  }, []);
-
+    const linkToken = new URLSearchParams(window.location.search).get("link");
+    // A link works once, so it must not be sent twice.
+    if (!linkToken || opened.current) return;
+    opened.current = true;
+    authApi<Token>("/link/open", { method: "POST", body: { token: linkToken } })
+      .then((r) => enter(r.token))
+      .catch((e) => setNotice(errorMessage(e)))
+      .finally(() => navigate("/", { replace: true }));
+  }, [enter, navigate]);
   const attempt = (fn: () => Promise<unknown>) => async (e?: FormEvent) => {
     e?.preventDefault();
     setBusy(true);
@@ -91,7 +65,7 @@ export function Login() {
         <div className="art-body">
           <span className="art-kicker">Admin · Organizers, volunteers, mentors and judges</span>
           <h1>Run the whole hackathon from one place.</h1>
-          <p>Registrations, teams, arrival, event day, judging and rewards, with a gate scanner that keeps working when the venue Wi-Fi doesn’t.</p>
+          <p>Registrations, teams, arrival, event day, judging and rewards. Everything runs on this computer, with no internet.</p>
           <ul className="art-points">
             {POINTS.map((p) => (
               <li key={p.text}>
@@ -113,10 +87,10 @@ export function Login() {
         <p className="muted">Sign in to your event workspace.</p>
         {notice && <div className="notice">{notice}</div>}
 
-        <form className="password-login" onSubmit={attempt(() => signInWithEmailAndPassword(auth, email, password))}>
+        <form className="password-login" onSubmit={attempt(async () => enter((await authApi<Token>("/password", { method: "POST", body: { app: "admin", email: email.trim(), password } })).token))}>
           <label>
             Email address
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="organizer1@hackos.test" autoComplete="username" required />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="organizer1@aura.test" autoComplete="username" required />
           </label>
           <label>
             Password
@@ -136,9 +110,8 @@ export function Login() {
           className="secondary full"
           disabled={busy || !email.includes("@")}
           onClick={attempt(async () => {
-            await sendSignInLinkToEmail(auth, email, { url: window.location.origin, handleCodeInApp: true });
-            localStorage.setItem("emailForSignIn", email);
-            setLink((await localSignInLink(email)) ?? "");
+            setLink("");
+            setLink((await authApi<{ link: string }>("/link", { method: "POST", body: { app: "admin", email: email.trim() } })).link);
           })}
         >
           Get a sign-in link for this email
@@ -149,9 +122,9 @@ export function Login() {
           </a>
         )}
 
-        <details open={location.pathname.startsWith("/scan")}>
-          <summary>Volunteer scanner login</summary>
-          <form className="pin-card" onSubmit={attempt(() => volunteerSignIn(eventCode, pin))}>
+        <details>
+          <summary>Volunteer login</summary>
+          <form className="pin-card" onSubmit={attempt(async () => enter((await api<Token>("/auth/volunteer-login", { method: "POST", body: { eventCode: eventCode.trim(), pin } })).token))}>
             <label>
               Event code
               <input value={eventCode} onChange={(e) => setEventCode(e.target.value.toUpperCase())} autoCapitalize="characters" required />
@@ -161,7 +134,7 @@ export function Login() {
               <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} inputMode="numeric" maxLength={6} required />
             </label>
             <button className="secondary full" disabled={busy || pin.length !== 6}>
-              Sign in to scanner
+              Sign in as a volunteer
             </button>
           </form>
         </details>

@@ -155,7 +155,7 @@ function Wizard({ initial, creating, onToggleNew, onCreated }: { initial: Draft;
               <Field label="Event name">
                 <input value={d.name} onChange={(e) => set({ name: e.target.value })} />
               </Field>
-              <Field label="Event code" hint="Volunteers type this at scanner login. Can't change later.">
+              <Field label="Event code" hint="Volunteers sign in with this code and their PIN. Can't change later.">
                 <input value={d.code} disabled={!creating} maxLength={12} placeholder="HACK26" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
               </Field>
               <Field label="Starts" hint="Pick both the date and the time.">
@@ -215,7 +215,7 @@ function Wizard({ initial, creating, onToggleNew, onCreated }: { initial: Draft;
           )}
           {name === "Eligibility" && (
             <>
-              <Field label="Allowed years of study" hint="e.g. 1, 2, 3, 4. Empty = any year.">
+              <Field label="Allowed years of study" hint="e.g. 1, 2, 3, 4. Postgraduate is 5. Empty = any year.">
                 <ListInput
                   value={d.eligibilityRules.allowedYears.map(String)}
                   onChange={(v) => set({ eligibilityRules: { ...d.eligibilityRules, allowedYears: v.map(Number).filter((n) => n > 0) } })}

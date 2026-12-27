@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Drawer } from "@hackos/ui";
-import { PARTICIPANT_STATUSES } from "@hackos/shared";
+import { Drawer } from "@aura/ui";
+import { PARTICIPANT_STATUSES } from "@aura/shared";
 import { DataTable, Loader, PageIntro, Pager, Status } from "../components/common";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
@@ -22,21 +22,21 @@ export interface ParticipantRow extends Record<string, unknown> {
   roomId?: string;
   seat?: string;
   eligibility?: { result: string; reason: string; override?: boolean };
-  enrollment?: { status: string };
+
   checkedInAt?: string;
   mergedInto?: string;
 }
 
 interface Detail extends ParticipantRow {
-  profile: Record<string, unknown> & { email: string | null; phone: string | null; skills?: string[]; year?: number; city?: string; githubUsername?: string };
+  profile: Record<string, unknown> & { email: string | null; skills?: string[]; year?: number; city?: string; githubUsername?: string };
   audit: { id: string; action: string; actor: string; ts: string; reason?: string | null }[];
 }
 
 export function Participants() {
   const { base, event } = useEvent();
   const { role } = useSession();
-  const [filters, setFilters] = useState({ status: "", college: "", track: "", teamId: "" });
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({ name: "", status: "", college: "", track: "", teamId: "" });
+
   const [open, setOpen] = useState<string | null>(null);
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
   const list = usePaged<ParticipantRow>(base ? `${base}/participants${qs ? `?${qs}` : ""}` : null, 50);
@@ -50,7 +50,7 @@ export function Participants() {
     <div>
       <PageIntro eyebrow="PEOPLE" title="Participants" subtitle={role === "volunteer" ? "Look someone up. Contact details are masked." : "Everyone registered for this event."} />
       <div className="toolbar wrap">
-        <input placeholder="Search this page by name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" placeholder="Search by name" value={filters.name} onChange={(e) => setFilter("name", e.target.value)} />
         <select value={filters.status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">Any status</option>
           {PARTICIPANT_STATUSES.map((s) => (
@@ -72,7 +72,7 @@ export function Participants() {
         {(d) => (
           <>
             <DataTable
-              rows={d.items.filter((p) => !search || `${p.name} ${p.id}`.toLowerCase().includes(search.toLowerCase()))}
+              rows={d.items}
               onRow={(r) => setOpen(r.id)}
               columns={[
                 { key: "name", label: "Name", render: (r) => <>{r.name}{r.mergedInto && <small className="muted"> (merged)</small>}</> },
@@ -81,7 +81,7 @@ export function Participants() {
                 { key: "track", label: "Track" },
                 { key: "teamId", label: "Team" },
                 { key: "roomId", label: "Room / seat", render: (r) => r.seat ?? r.roomId ?? "—" },
-                { key: "enrollment", label: "Digital ID", render: (r) => <Status value={r.enrollment?.status ?? "not sent"} /> },
+                { key: "checkedInAt", label: "Checked in", render: (r) => fmtDate(r.checkedInAt) },
               ]}
             />
             <Pager page={list.page} hasNext={list.hasNext} next={list.next} previous={list.previous} />
@@ -112,10 +112,7 @@ export function ParticipantDrawer({ uid, onClose }: { uid: string; onClose: () =
                   <small>EMAIL</small>
                   <b>{p.profile.email ?? "—"}</b>
                 </div>
-                <div>
-                  <small>PHONE</small>
-                  <b>{p.profile.phone ?? "—"}</b>
-                </div>
+
                 <div>
                   <small>GITHUB</small>
                   <b>{p.profile.githubUsername ?? "—"}</b>
@@ -132,10 +129,7 @@ export function ParticipantDrawer({ uid, onClose }: { uid: string; onClose: () =
                   <small>SEAT</small>
                   <b>{p.seat ?? "—"}</b>
                 </div>
-                <div>
-                  <small>DIGITAL ID</small>
-                  <b>{p.enrollment?.status ?? "not sent"}</b>
-                </div>
+
                 <div>
                   <small>CHECKED IN</small>
                   <b>{fmtDate(p.checkedInAt)}</b>

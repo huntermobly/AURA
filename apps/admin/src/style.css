@@ -132,8 +132,7 @@ h1, h2, h3, h4 { color: var(--ink); }
 
 .main { margin-left: 264px; padding: 0 28px 48px; max-width: 1744px; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0 22px; }
-.crumb, .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
-.topbar h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin: 4px 0 0; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
 .account { display: flex; align-items: center; gap: 10px; }
 .round-btn {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; padding: 0;
@@ -211,7 +210,7 @@ tr:last-child td { border-bottom: 0; }
 /* ---------- status pills ---------- */
 .status { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; text-transform: capitalize; background: var(--track); color: var(--ink-2); }
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.8; }
-.status-eligible, .status-valid, .status-approved, .status-enrolled, .status-true, .status-delivered, .status-resolved, .status-done, .status-accepted, .status-locked, .status-connected { color: var(--good); background: var(--good-bg); }
+.status-eligible, .status-valid, .status-approved, .status-true, .status-delivered, .status-resolved, .status-done, .status-accepted, .status-locked, .status-connected { color: var(--good); background: var(--good-bg); }
 .status-flagged, .status-pending, .status-invited, .status-open, .status-processing, .status-assigned, .status-forming, .status-offered { color: var(--warn); background: var(--warn-bg); }
 .status-rejected, .status-revoked, .status-broken, .status-failed, .status-disputed, .status-escalated, .status-declined, .status-withdrawn { color: var(--bad); background: var(--bad-bg); }
 
@@ -293,20 +292,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-500); wi
 .pin-card strong { font: 700 22px var(--mono); margin: 0 14px; }
 .pin-card button { color: inherit; }
 
-/* ---------- gate scanner helpers ---------- */
-.roster-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; color: var(--ink); }
-.roster-row:hover, .roster-row.selected { background: var(--brand-50); border-color: var(--brand-200); }
-.roster-row b, .roster-row small { display: block; }
-.roster-row small { font-size: 12px; color: var(--muted); margin-top: 4px; }
-.scan-result { padding: 12px; margin-top: 14px; border-radius: 14px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
-.scanner-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
-.scanner-layout { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; }
-.scanner-search { width: 100%; }
 
-/* ---------- @hackos/ui primitives ---------- */
+/* ---------- @aura/ui primitives ---------- */
 .ui-button, .ui-input { font: inherit; border-radius: 14px; padding: 10px 14px; }
 .ui-button.primary { background-image: var(--grad); color: #fff; border: 0; }
 .ui-button.secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+.ui-button.quiet { background: transparent; color: var(--muted); border: 0; font-size: 24px; line-height: 1; padding: 6px 12px; }
+.ui-button.quiet:hover { background: var(--soft); color: var(--ink); }
+.ui-button.danger { background: #f43f5e; color: #fff; border: 0; }
+.ui-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.ui-modal > header, .ui-drawer > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ui-modal > header h2, .ui-drawer > header h2 { margin: 0; font: 800 20px var(--font); letter-spacing: -0.02em; }
 .ui-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--track); font-size: 12px; font-weight: 600; }
 .ui-badge.good { background: var(--good-bg); color: var(--good); }
 .ui-badge.warning { background: var(--warn-bg); color: var(--warn); }
@@ -333,11 +329,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-500); wi
   .overview-grid, .split-panels, .compare { grid-template-columns: 1fr; }
   .quick-links { grid-template-columns: repeat(2, 1fr); }
   .welcome-row h2, .page-intro h2 { font-size: 24px; }
-  .topbar h1 { font-size: 22px; }
   .form-grid { grid-template-columns: 1fr; padding: 16px; }
   .wizard-steps { overflow-x: auto; justify-content: flex-start; white-space: nowrap; }
   .login-wrap { grid-template-columns: 1fr; }
   .login-art { display: none; }
   .detail-grid { grid-template-columns: 1fr 1fr; }
-  .scanner-layout { grid-template-columns: 1fr; }
 }

@@ -1,7 +1,7 @@
-import type { Role } from "@hackos/shared";
+import type { Role } from "@aura/shared";
 import {
-  Activity, BadgeCheck, CalendarDays, ClipboardList, Copy, Download, Gauge, Gift, Hourglass, IdCard, Lightbulb,
-  Megaphone, MessageCircle, ScanLine, ScrollText, Search, Settings2, Smartphone, Trophy, UserCog, UsersRound, UtensilsCrossed,
+  BadgeCheck, CalendarCheck, CalendarDays, ClipboardList, Copy, Download, Gauge, Gift, Hourglass, LayoutTemplate, Lightbulb,
+  Megaphone, MessageCircle, ScrollText, Search, Settings2, Trophy, UserCog, UsersRound, UtensilsCrossed,
   Warehouse, Wrench, GraduationCap, Gavel, type LucideIcon,
 } from "lucide-react";
 
@@ -17,7 +17,7 @@ export interface NavItem {
 const ORGANIZER: NavItem[] = [
   { path: "/dashboard", label: "Live dashboard", group: "Overview", icon: Gauge },
   { path: "/event", label: "Event setup", group: "Overview", icon: Settings2 },
-  { path: "/content", label: "Participant page", group: "Overview", icon: Smartphone },
+  { path: "/content", label: "Participant page", group: "Overview", icon: LayoutTemplate },
   { path: "/staff", label: "Staff", group: "Overview", icon: UserCog },
   { path: "/participants", label: "Participants", group: "Registration", icon: UsersRound },
   { path: "/duplicates", label: "Duplicates", group: "Registration", icon: Copy },
@@ -25,9 +25,7 @@ const ORGANIZER: NavItem[] = [
   { path: "/teams", label: "Teams", group: "Registration", icon: UsersRound },
   { path: "/waitlist", label: "Waitlist & rescue", group: "Registration", icon: Hourglass },
   { path: "/rooms", label: "Slots & rooms", group: "Arrival", icon: Warehouse },
-  { path: "/ids", label: "Digital IDs", group: "Arrival", icon: IdCard },
-  { path: "/checkins", label: "Check-in monitor", group: "Arrival", icon: Activity },
-  { path: "/scan", label: "Gate scanner", group: "Arrival", icon: ScanLine },
+  { path: "/checkin", label: "Check-in", group: "Arrival", icon: CalendarCheck },
   { path: "/schedule", label: "Schedule", group: "Event day", icon: CalendarDays },
   { path: "/problems", label: "Problem statements", group: "Event day", icon: Lightbulb },
   { path: "/announcements", label: "Announcements", group: "Event day", icon: Megaphone },
@@ -46,9 +44,9 @@ const BY_ROLE: Record<string, NavItem[]> = {
   superadmin: ORGANIZER,
   organizer: ORGANIZER,
   volunteer: [
-    { path: "/scan", label: "Gate scanner", group: "Volunteer", icon: ScanLine },
+    { path: "/checkin", label: "Check-in", group: "Volunteer", icon: CalendarCheck },
     { path: "/my-work", label: "Tasks & help desk", group: "Volunteer", icon: ClipboardList },
-    { path: "/food", label: "Food counter", group: "Volunteer", icon: UtensilsCrossed },
+    { path: "/food", label: "Meal counter", group: "Volunteer", icon: UtensilsCrossed },
     { path: "/participants", label: "Participant lookup", group: "Volunteer", icon: Search },
   ],
   mentor: [{ path: "/mentor", label: "My mentoring", group: "Mentor", icon: GraduationCap }],
@@ -59,6 +57,6 @@ export const navFor = (role: Role | null): NavItem[] => (role ? (BY_ROLE[role] ?
 
 /** Where each role lands after signing in. */
 export const homeFor = (role: Role | null): string =>
-  role === "volunteer" ? "/scan" : role === "mentor" ? "/mentor" : role === "judge" ? "/judge" : "/dashboard";
+  role === "volunteer" ? "/checkin" : role === "mentor" ? "/mentor" : role === "judge" ? "/judge" : "/dashboard";
 
 export const canSee = (role: Role | null, path: string) => navFor(role).some((n) => path === n.path || path.startsWith(`${n.path}/`));

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Confirm, DataTable, Loader, PageIntro, Panel, Status } from "../components/common";
+import { useRound } from "../components/useRound";
 import { useEvent } from "../lib/event";
 import { useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
@@ -25,8 +26,9 @@ interface Consistency {
 
 export function Results() {
   const { base, event } = useEvent();
-  const lb = useApi<{ teams: Row[]; outlierJudges: { judgeUid: string }[] }>(base ? `${base}/leaderboard` : null);
-  const cons = useApi<{ consistency: Consistency[]; outlierJudges: { judgeUid: string }[] }>(base ? `${base}/judging/consistency` : null);
+  const { round, picker } = useRound();
+  const lb = useApi<{ teams: Row[]; outlierJudges: { judgeUid: string }[] }>(base ? `${base}/leaderboard?round=${round}` : null);
+  const cons = useApi<{ consistency: Consistency[]; outlierJudges: { judgeUid: string }[] }>(base ? `${base}/judging/consistency?round=${round}` : null);
   const judges = useApi<{ items: { uid: string; name: string }[] }>(base ? `${base}/judges` : null);
   const certs = useApi<{ items: { id: string; type: string; name: string; rank?: number; issuedAt: string }[] }>(base ? `${base}/certificates` : null);
   const { run, busy } = useAction();
@@ -42,7 +44,8 @@ export function Results() {
         subtitle={event?.resultsPublishedAt ? `Published ${fmtDate(event.resultsPublishedAt)}` : "Not published yet. Only locked scores count."}
         actions={
           <>
-            <button className="secondary" disabled={busy} onClick={() => run("POST", `${base}/leaderboard/recompute`, {}, "Leaderboard recomputed")}>
+            {picker}
+            <button className="secondary" disabled={busy} onClick={() => run("POST", `${base}/leaderboard/recompute?round=${round}`, {}, "Leaderboard recomputed")}>
               Recompute
             </button>
             <label className="check">
@@ -160,7 +163,7 @@ export function Results() {
       {confirm === "publish" && (
         <Confirm
           title="Publish results?"
-          description="The leaderboard becomes visible and every participant gets a message. Do this once judging is finished."
+          description="The main round's leaderboard becomes visible and every participant gets a message. Do this once judging is finished."
           confirmLabel="Publish"
           busy={busy}
           onClose={() => setConfirm(null)}

@@ -17,8 +17,8 @@
   "scope": "/",
   "shortcuts": [
     {
-      "name": "Gate scanner",
-      "url": "/scan"
+      "name": "Check-in",
+      "url": "/checkin"
     }
   ]
 }

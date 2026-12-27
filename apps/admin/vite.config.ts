@@ -5,8 +5,8 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     react(),
-    // Installable PWA with the whole app shell cached, so the scanner opens with
-    // no server after one visit (plan A1, A13).
+    // Installable, with the app's own files cached (plan A1). The data always
+    // comes from the local server.
     VitePWA({
       registerType: "autoUpdate",
       manifest: false, // public/manifest.webmanifest
@@ -15,14 +15,6 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        runtimeCaching: [
-          {
-            // Roster photos and other files from the local server.
-            urlPattern: ({ url }) => url.pathname.startsWith("/uploads/"),
-            handler: "CacheFirst",
-            options: { cacheName: "photos", expiration: { maxEntries: 1000, maxAgeSeconds: 7 * 86400 } },
-          },
-        ],
       },
       devOptions: { enabled: false },
     }),

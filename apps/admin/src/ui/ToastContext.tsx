@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { Toast } from "@hackos/ui";
+import { Toast } from "@aura/ui";
 
 type ToastItem = { id: number; message: string; tone: "info" | "error" | "success" };
 type ToastApi = { show: (message: string, tone?: ToastItem["tone"]) => void };

@@ -244,7 +244,7 @@ export function MyMentoring() {
   const { user } = useSession();
   return (
     <div>
-      <PageIntro eyebrow="MENTOR" title={`Hi ${user?.displayName ?? ""}`} subtitle="Your 15-minute slots. Tap a booked slot for notes and the team's progress." />
+      <PageIntro eyebrow="MENTOR" title={`Hi ${user?.name ?? ""}`} subtitle="Your 15-minute slots. Tap a booked slot for notes and the team's progress." />
       <Panel>
         <MentorCalendar />
       </Panel>

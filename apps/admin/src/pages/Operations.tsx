@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { DataTable, DateTimeInput, Dialog, Field, Loader, PageIntro, Panel, StatCard, Status } from "../components/common";
-import { QrCamera } from "../components/Qr";
+import { PersonSearch } from "../components/PersonSearch";
 import { useSession } from "../auth/Session";
 import { api, ApiError } from "../api/client";
 import { useEvent } from "../lib/event";
-import { useAction, useApi } from "../lib/hooks";
+import { errorMessage, useAction, useApi, useNow } from "../lib/hooks";
 import { fmtDate, fmtTime } from "../lib/format";
 
 // Volunteer operations (plan A20). Organizers: task board (assign, shifts),
-// tickets, meals. Volunteers: my tasks, help-desk tickets, the food counter.
+// tickets, meals. Volunteers: my tasks, help-desk tickets, the meal counter.
 
 interface Task extends Record<string, unknown> {
   id: string;
@@ -214,7 +214,7 @@ function FoodStats() {
   const { base } = useEvent();
   const stats = useApi<{ items: { mealId: string; name: string; claimed: number }[] }>(base ? `${base}/food/stats` : null, { refetchInterval: 30_000 });
   return (
-    <Panel title="Food counter">
+    <Panel title="Meals served">
       <Loader query={stats}>
         {(d) => (
           <div className="stat-grid">
@@ -282,60 +282,75 @@ export function MyWork() {
   );
 }
 
-/** Volunteer: food counter scanner (rejects a second claim of the same meal). */
+/** Meals can be collected from this long before they start until this long after they end. */
+const MEAL_GRACE_MS = 30 * 60_000;
+
+/** Volunteer: meal counter. Each person can collect each meal once. */
 export function FoodCounter() {
   const { base, event } = useEvent();
+  const now = useNow(60_000);
   const meals = event?.meals ?? [];
-  const [mealId, setMealId] = useState(() => {
-    const now = Date.now();
-    const current = meals.find((m) => new Date(m.startAt).getTime() - 30 * 60_000 <= now && now <= new Date(m.endAt).getTime() + 30 * 60_000);
-    return current?.id ?? meals[0]?.id ?? "";
-  });
-  const [counter, setCounter] = useState(event?.counters?.[0] ?? "Counter");
+  const counters = event?.counters?.length ? event.counters : ["Counter"];
+  const serving = meals.find((m) => new Date(m.startAt).getTime() - MEAL_GRACE_MS <= now && now <= new Date(m.endAt).getTime() + MEAL_GRACE_MS);
+  const [pickedMeal, setPickedMeal] = useState("");
+  const [pickedCounter, setPickedCounter] = useState("");
+  const mealId = pickedMeal || (serving ?? meals[0])?.id || "";
+  const counter = pickedCounter || counters[0]!;
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const scan = async (token: string) => {
-    if (busy) return;
+  const give = async (participantId: string) => {
     setBusy(true);
     try {
-      const r = await api<{ name: string; meal: string }>(`${base}/food/scan`, { method: "POST", body: { token, mealId, counter } });
+      const r = await api<{ name: string; meal: string }>(`${base}/food/claim`, { method: "POST", body: { participantId, mealId, counter } });
       setResult({ ok: true, text: `${r.name}: ${r.meal}. Enjoy!` });
-      navigator.vibrate?.(80);
     } catch (e) {
-      const err = e as ApiError;
-      const when = (err.details as { claimedAt?: string; counter?: string } | undefined)?.claimedAt;
-      setResult({ ok: false, text: `${err.message}${when ? ` (at ${fmtTime(when)}, ${(err.details as { counter?: string }).counter})` : ""}` });
-      navigator.vibrate?.([60, 60, 60]);
+      const before = e instanceof ApiError ? (e.details as { claimedAt?: string; counter?: string } | undefined) : undefined;
+      setResult({ ok: false, text: `${errorMessage(e)}${before?.claimedAt ? ` (at ${fmtTime(before.claimedAt)}, ${before.counter})` : ""}` });
     } finally {
       setBusy(false);
-      setTimeout(() => setResult(null), 3500);
     }
   };
-
   return (
     <div className="food-counter">
-      <PageIntro eyebrow="VOLUNTEER" title="Food counter" subtitle="Scan the food pass QR in the participant's app." />
-      <div className="inline-row">
-        <select value={mealId} onChange={(e) => setMealId(e.target.value)}>
-          {meals.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-        <select value={counter} onChange={(e) => setCounter(e.target.value)}>
-          {(event?.counters?.length ? event.counters : ["Counter"]).map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </div>
+      <PageIntro eyebrow="VOLUNTEER" title="Meal counter" subtitle="Ask for their name, then give them the meal. Each person can collect each meal once." />
       {!meals.length ? (
         <p className="hint">No meals configured yet. Ask an organizer.</p>
       ) : (
-        <QrCamera onScan={scan} paused={busy || Boolean(result)} hint="Point at the food pass" />
+        <>
+          <div className="inline-row">
+            <select aria-label="Meal" value={mealId} onChange={(e) => setPickedMeal(e.target.value)}>
+              {meals.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Counter" value={counter} onChange={(e) => setPickedCounter(e.target.value)}>
+              {counters.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          {result && (
+            <div className={`big-result ${result.ok ? "ok" : "bad"}`} role="status">
+              {result.ok ? "✓" : "✕"} {result.text}
+            </div>
+          )}
+          <Panel title="Find a participant">
+            <PersonSearch
+              action={(p) =>
+                p.checkedInAt ? (
+                  <button className="primary" disabled={busy} onClick={() => void give(p.id)}>
+                    Give meal
+                  </button>
+                ) : (
+                  <span className="muted">Not checked in</span>
+                )
+              }
+            />
+          </Panel>
+        </>
       )}
-      {result && <div className={`big-result ${result.ok ? "ok" : "bad"}`}>{result.ok ? "✓" : "✕"} {result.text}</div>}
     </div>
   );
 }

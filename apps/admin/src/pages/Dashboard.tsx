@@ -1,52 +1,42 @@
-import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+
 import { Link } from "react-router";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { db } from "../firebase";
-import { PageIntro, Panel, StatCard } from "../components/common";
+import { Loader, PageIntro, Panel, StatCard } from "../components/common";
 import { useEvent } from "../lib/event";
 import { useAction, useApi, useNow } from "../lib/hooks";
 import { fmtTime, pct } from "../lib/format";
 
-// Live dashboard (plan A5). Reads only events/{id}/stats/live, which the server
-// keeps up to date, so the dashboard costs one read per change (quota rule 3).
+// Live dashboard (plan A5): the counters the server keeps up to date, fetched
+// again every 10 seconds.
 
 interface LiveStats {
   registrations: number;
   eligible: number;
   flagged: number;
   teams: number;
-  enrolled: number;
+
   checkedIn: number;
   arrivedBySlot: Record<string, { expected: number; arrived: number }>;
   roomOccupancy: Record<string, { capacity: number; occupied: number }>;
   submissions: number;
   outbox: { queued: number; sent: number; failed: number };
   openTickets: number;
-  updatedAt?: { toDate: () => Date };
+  updatedAt?: string;
 }
 
 export function Dashboard() {
-  const { eventId, base, event } = useEvent();
-  const [stats, setStats] = useState<LiveStats | null>(null);
-  const [error, setError] = useState("");
+  const { eventId, base } = useEvent();
+  const live = useApi<LiveStats>(base ? `${base}/stats` : null, { refetchInterval: 10_000 });
+  if (!eventId) return <div className="panel blank"><h2>No event yet</h2><p>Create one in Event setup.</p></div>;
+  return <Loader query={live}>{(stats) => <Live stats={stats} />}</Loader>;
+}
+
+function Live({ stats }: { stats: LiveStats }) {
+  const { base, event } = useEvent();
   const slots = useApi<{ items: { id: string; startAt: string; endAt: string; capacity: number }[] }>(base ? `${base}/slots` : null);
   const rooms = useApi<{ items: { id: string; name: string; capacity: number; occupied: number }[] }>(base ? `${base}/rooms` : null);
   const { run, busy } = useAction();
   const now = useNow(30_000);
-
-  useEffect(() => {
-    if (!eventId) return;
-    return onSnapshot(
-      doc(db, "events", eventId, "stats", "live"),
-      (s) => setStats(s.exists() ? (s.data() as LiveStats) : null),
-      (e) => setError(e.message),
-    );
-  }, [eventId]);
-
-  if (!eventId) return <div className="panel blank"><h2>No event yet</h2><p>Create one in Event setup.</p></div>;
-  if (error) return <div className="notice">{error}</div>;
-  if (!stats) return <div className="panel blank"><h2>Waiting for stats…</h2></div>;
 
   const roomName = new Map((rooms.data?.items ?? []).map((r) => [r.id, r.name]));
   const slotRows = (slots.data?.items ?? []).map((s) => ({
@@ -58,7 +48,7 @@ export function Dashboard() {
   const funnel = [
     { stage: "Registered", value: stats.registrations },
     { stage: "Eligible", value: stats.eligible },
-    { stage: "Enrolled ID", value: stats.enrolled },
+    
     { stage: "Checked in", value: stats.checkedIn },
     { stage: "Submitted", value: stats.submissions },
   ];
@@ -78,7 +68,7 @@ export function Dashboard() {
       <PageIntro
         eyebrow="LIVE"
         title={event?.name ?? "Dashboard"}
-        subtitle={`Updated ${stats.updatedAt ? stats.updatedAt.toDate().toLocaleTimeString("en-IN") : "—"} · numbers update every 10 seconds`}
+        subtitle={`Updated ${fmtTime(stats.updatedAt)} · numbers update every 10 seconds`}
         actions={
           <button className="secondary" disabled={busy} onClick={() => run("POST", `${base}/stats/recompute`, {}, "Recounted from scratch")}>
             Recount
@@ -97,7 +87,7 @@ export function Dashboard() {
       <div className="stat-grid">
         <StatCard index="01" label="Registrations" value={stats.registrations} foot={`${stats.flagged} flagged for review`} />
         <StatCard index="02" label="Eligible" value={stats.eligible} foot={stats.registrations ? pct(stats.eligible / stats.registrations) : "—"} />
-        <StatCard index="03" label="Teams" value={stats.teams} foot={`${stats.enrolled} digital IDs enrolled`} />
+        <StatCard index="03" label="Teams" value={stats.teams} foot={`${stats.openTickets} open help-desk tickets`} />
         <StatCard index="04" label="Checked in" value={stats.checkedIn} foot={`${stats.submissions} submissions`} />
       </div>
 

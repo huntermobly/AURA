@@ -1,7 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
-import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { label } from "../lib/format";
@@ -23,8 +21,19 @@ export function useTheme() {
   return { theme, toggle: () => setTheme((t) => (t === "light" ? "dark" : "light")) };
 }
 
+/** Signs out and forgets the address, so the next person starts on their own home screen. */
+function useLeave() {
+  const { signOut } = useSession();
+  const navigate = useNavigate();
+  return async () => {
+    await signOut();
+    navigate("/", { replace: true });
+  };
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { user, role } = useSession();
+  const leave = useLeave();
   const { event, events, eventId, setEventId } = useEvent();
   const { theme, toggle } = useTheme();
   const location = useLocation();
@@ -32,7 +41,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const open = openAt === location.pathname;
   const items = navFor(role);
   const groups = [...new Set(items.map((i) => i.group))];
-  const current = items.find((i) => location.pathname.startsWith(i.path));
   const online = useOnline();
 
   return (
@@ -75,7 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-bottom">
-          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Local server running" : "Local server stopped: changes will sync later"}
+          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Local server running" : "Local server stopped. Start it with “pnpm dev”."}
         </div>
       </aside>
       <main className="main">
@@ -86,8 +94,6 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Menu size={20} />
               </button>
               <div>
-                <span className="crumb">{current?.group ?? "Control room"}</span>
-                <h1>{current?.label ?? "AURA Admin"}</h1>
               </div>
             </div>
           </div>
@@ -97,13 +103,13 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
             <MyMessages key={user?.uid} />
             <div className="account-chip">
-              <div className="avatar">{(user?.displayName || user?.email || "A").slice(0, 1).toUpperCase()}</div>
+              <div className="avatar">{(user?.name || user?.email || "A").slice(0, 1).toUpperCase()}</div>
               <div>
-                <strong>{user?.displayName || user?.email || "Volunteer"}</strong>
+                <strong>{user?.name || user?.email || "Volunteer"}</strong>
                 <small>{role ? label(role) : "no role"}</small>
               </div>
             </div>
-            <button className="round-btn" onClick={() => signOut(auth)} aria-label="Sign out" title="Sign out">
+            <button className="round-btn" onClick={leave} aria-label="Sign out" title="Sign out">
               <LogOut size={19} strokeWidth={1.9} />
             </button>
           </div>
@@ -125,12 +131,13 @@ export function Unauthorized() {
 }
 
 export function NoRole() {
+  const leave = useLeave();
   return (
     <div className="login-wrap single">
       <div className="panel blank">
         <h2>Your account has no role yet</h2>
         <p>An organizer needs to add you as staff for this event. Once they have, sign out and back in.</p>
-        <button className="primary" onClick={() => signOut(auth)}>
+        <button className="primary" onClick={leave}>
           Sign out
         </button>
       </div>

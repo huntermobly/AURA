@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Drawer } from "@hackos/ui";
+import { Drawer } from "@aura/ui";
 import { Confirm, DataTable, Field, Loader, PageIntro, Pager, Panel, ReasonDialog, Status } from "../components/common";
 import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";

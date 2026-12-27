@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { REWARD_TRANSITIONS } from "@hackos/shared";
+import { REWARD_TRANSITIONS } from "@aura/shared";
 import { DataTable, DateTimeInput, Dialog, Field, Loader, PageIntro, Panel, Status } from "../components/common";
 import { uploadFile } from "../api/client";
 import { useEvent } from "../lib/event";
