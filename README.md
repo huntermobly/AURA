@@ -2,6 +2,24 @@
 
 Hackathon operations platform that runs entirely on your own computer: no online accounts, no API keys, no `.env` files and no internet once it is installed. Students register, form teams, book arrival slots, submit projects and see results. Organizers, volunteers, mentors and judges run the event from a second app.
 
+## What it does
+
+**Student app:** register for the event, create or join a team, plan travel, book an arrival slot, read the schedule, announcements and problem statements, book mentors, submit the project, and see results, certificates and rewards. It works in English and Hindi.
+
+**Admin app:** set up events and staff, import registrations, check duplicates and eligibility, manage teams and the waitlist, assign rooms, check people in, send announcements, run the judging, publish results and export data.
+
+**Not there right now:** a Messages page and a notification bell. Students read their messages under Announcements. Staff can't read their task reminders, alerts and announcements in the app.
+
+[docs/STATUS.md](docs/STATUS.md) has the full list of what works and the known limits.
+
+## Latest changes (December 2026)
+
+- The data is in a SQL database on your computer instead of Firebase, and everything runs offline.
+- Everyone signs in with an email address and a password. Sign-in links, phone sign-in, QR codes, WhatsApp and the AI features were removed.
+- The password of the test accounts is made on each computer and isn't stored in the repo.
+- The students, colleges and sponsors in the demo data are made up.
+- The admin app's Messages page and the notification bells in both apps were removed because they were incomplete.
+
 ## Repo layout
 
 ```
@@ -13,7 +31,6 @@ packages/ui         Shared React components
 scripts/            Demo data, load test and the `pnpm dev` starter
 e2e/                Browser tests (Playwright)
 docs/               STATUS.md (what works), API.md, PARTICIPANT-API.md, DATA.md (tables)
-
 ```
 
 The database is SQLite, which is built into Node.js, so there is nothing else to install. Its tables are in [apps/server/src/core/schema.sql](apps/server/src/core/schema.sql).
@@ -22,7 +39,7 @@ The database is SQLite, which is built into Node.js, so there is nothing else to
 
 1. Install **Node.js 22.13 or newer** and **pnpm**. `corepack enable` turns on the pnpm that comes with Node.js; `npm i -g pnpm` works too.
 2. Clone the repo and run `pnpm install`. This is the only step that needs the internet.
-3. Run `pnpm seed --pipeline` to load the demo data.
+3. Run `pnpm seed --pipeline` to load the demo data: 200 made-up students, 50 teams and 10 rooms.
 4. Run `pnpm dev`.
 
 | What | Address |
