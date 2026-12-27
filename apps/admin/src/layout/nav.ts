@@ -1,7 +1,7 @@
 import type { Role } from "@aura/shared";
 import {
   BadgeCheck, CalendarCheck, CalendarDays, ClipboardList, Copy, Download, Gauge, Gift, Hourglass, LayoutTemplate, Lightbulb,
-  Megaphone, MessageCircle, ScrollText, Search, Settings2, Trophy, UserCog, UsersRound, UtensilsCrossed,
+  Megaphone, ScrollText, Search, Settings2, Trophy, UserCog, UsersRound, UtensilsCrossed,
   Warehouse, Wrench, GraduationCap, Gavel, type LucideIcon,
 } from "lucide-react";
 
@@ -29,7 +29,6 @@ const ORGANIZER: NavItem[] = [
   { path: "/schedule", label: "Schedule", group: "Event day", icon: CalendarDays },
   { path: "/problems", label: "Problem statements", group: "Event day", icon: Lightbulb },
   { path: "/announcements", label: "Announcements", group: "Event day", icon: Megaphone },
-  { path: "/messages", label: "Messages", group: "Event day", icon: MessageCircle },
   { path: "/mentors", label: "Mentors", group: "Event day", icon: GraduationCap },
   { path: "/operations", label: "Volunteer ops", group: "Event day", icon: Wrench },
   { path: "/judging", label: "Judging setup", group: "Judging", icon: ClipboardList },

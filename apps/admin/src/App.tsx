@@ -33,7 +33,6 @@ const PAGES: [string, ComponentType][] = [
   ["/schedule", page(() => import("./pages/Schedule"), "Schedule")],
   ["/problems", page(() => import("./pages/Problems"), "Problems")],
   ["/announcements", page(() => import("./pages/Announcements"), "Announcements")],
-  ["/messages", page(() => import("./pages/Messages"), "Messages")],
   ["/mentors", page(mentors, "Mentors")],
   ["/mentor", page(mentors, "MyMentoring")],
   ["/operations", page(operations, "Operations")],

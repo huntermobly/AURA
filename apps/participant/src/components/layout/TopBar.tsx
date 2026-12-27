@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, CircleHelp, Languages, LogOut, Megaphone, Moon, Search, Sun, UserRound, WifiOff } from 'lucide-react'
+import { CalendarDays, CircleHelp, Languages, LogOut, Megaphone, Moon, Search, Sun, UserRound, WifiOff } from 'lucide-react'
 import { MenuItem, Popover } from '../ui/Overlay'
 import { AuraLogo } from '../ui/Misc'
 import { allNavItems } from './nav'
@@ -8,9 +8,7 @@ import { useConfig } from '../../config'
 import { useTheme } from '../../lib/theme'
 import { useOffline } from '../../lib/offline'
 import { useSession } from '../../lib/session'
-import { useFeed, useMentors, useSchedule } from '../../lib/live'
-import { fmtDT } from '../../lib/format'
-import { useNow } from '../../lib/data'
+import { useFeed, useSchedule } from '../../lib/live'
 import { useLang } from '../../i18n/strings'
 import { cn } from '../../lib/cn'
 import { tr } from '../../i18n/strings'
@@ -73,65 +71,6 @@ function Row({ icon, title, sub, onClick }: { icon: ReactNode; title: string; su
         <span className="block truncate text-xs text-muted">{sub}</span>
       </span>
     </button>
-  )
-}
-
-const READ_KEY = 'aura-notifications-read'
-
-/** Recent announcements and upcoming mentor sessions. */
-function useNotifications() {
-  const { items: feed } = useFeed()
-  const { data: mentors } = useMentors()
-
-  const now = useNow(60_000)
-  const list: Array<{ id: string; title: string; time: string; tone: string; to: string; at: number }> = []
-  for (const a of feed.slice(0, 6)) list.push({ id: `a_${a.id}`, title: a.emergency ? `${tr("Emergency:")} ${a.title}` : a.title, time: a.time, tone: a.emergency ? 'rose' : 'slate', to: '/announcements', at: new Date(a.createdAt).getTime() })
-  for (const b of mentors?.bookings ?? []) if (new Date(b.startAt).getTime() > now) list.push({ id: `m_${b.id}`, title: `${tr("Mentor session")} ${fmtDT(b.startAt)} · ${b.mentorName ?? tr('Mentor')}`, time: tr('Upcoming'), tone: 'indigo', to: '/mentors', at: now })
-  return list.sort((a, b) => b.at - a.at)
-}
-
-function NotificationBell() {
-  const navigate = useNavigate()
-  const all = useNotifications()
-  const [read, setRead] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]') as string[] } catch { return [] } })
-  const markRead = (ids: string[]) => { const next = [...new Set([...read, ...ids])]; setRead(next); try { localStorage.setItem(READ_KEY, JSON.stringify(next.slice(-200))) } catch { /* ignore */ } }
-  const items = all.map((n) => ({ ...n, unread: !read.includes(n.id) }))
-  const unread = items.filter((n) => n.unread).length
-  const dot: Record<string, string> = { rose: 'bg-rose-500', amber: 'bg-amber-500', indigo: 'bg-brand-500', green: 'bg-emerald-500', slate: 'bg-slate-400' }
-  return (
-    <Popover
-      trigger={({ toggle, open }) => (
-        <button onClick={toggle} aria-label={tr("Notifications")} className={cn(roundBtn, 'relative', open && 'ring-4 ring-brand-100')}>
-          <Bell size={21} strokeWidth={1.9} />
-          {unread > 0 && <span className="absolute right-[9px] top-[8px] h-3 w-3 rounded-full border-2 border-white bg-rose-500 sm:right-[11px] sm:top-[9px] dark:border-[#161a38]" />}
-        </button>
-      )}
-      className="w-[min(380px,calc(100vw-24px))] max-sm:-right-14"
-    >
-      {(close) => (
-        <div>
-          <div className="flex items-center justify-between px-5 pb-2 pt-4">
-            <p className="text-base font-bold text-ink">{tr("Notifications")} {unread > 0 && <span className="ml-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs text-rose-600">{unread} {tr("new")}</span>}</p>
-            <button onClick={() => markRead(items.map((n) => n.id))} className="text-xs font-semibold text-brand-600 hover:underline">{tr("Mark all as read")}</button>
-          </div>
-          <div className="max-h-[360px] overflow-y-auto px-2">
-            {items.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted">{tr("You’re all caught up")}</p>}
-            {items.map((n) => (
-              <button key={n.id} onClick={() => { close(); markRead([n.id]); navigate(n.to) }} className={cn('flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-brand-50', n.unread && 'bg-surface-2')}>
-                <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', dot[n.tone])} />
-                <span className="min-w-0 flex-1">
-                  <span className={cn('block text-sm', n.unread ? 'font-semibold text-ink' : 'text-ink-2')}>{n.title}</span>
-                  <span className="block text-xs text-muted">{n.time}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="border-t border-line p-2">
-            <button onClick={() => { close(); navigate('/announcements') }} className="w-full rounded-xl py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50">{tr("See all announcements")}</button>
-          </div>
-        </div>
-      )}
-    </Popover>
   )
 }
 
@@ -198,7 +137,6 @@ export function TopBar() {
       <SearchBox />
       <div className="flex items-center gap-2 sm:gap-3">
         <ThemeToggle />
-        <NotificationBell />
         <AccountMenu />
       </div>
     </header>

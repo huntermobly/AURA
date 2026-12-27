@@ -207,7 +207,7 @@ A volunteer finds the person by name (`participants?name=`) and checks them in.
 **Messages**
 
 Messages wait in the outbox until the server delivers them inside the student app
-(`messages/delivery.ts`, every 3 seconds).
+(`messages/delivery.ts`, every 3 seconds). No screen in the admin app uses the routes below any more.
 
 | Method | Path | Who | Notes |
 |---|---|---|---|

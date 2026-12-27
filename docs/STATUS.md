@@ -23,7 +23,7 @@ This page replaces the earlier checklists, which disagreed with each other. Thos
 - Registrations, CSV import, duplicates, eligibility, teams, replacements and the waitlist
 - Slots, rooms and automatic room assignment
 - Check-in by name, with undo, and the meal counter
-- Schedule, problem statements, announcements, messages and their texts
+- Schedule, problem statements and announcements
 - Mentors, volunteer tasks and help requests
 - Judging in several rounds, scores, leaderboard and publishing the results
 - Submissions, certificates, rewards, complaints and ratings
@@ -49,5 +49,6 @@ GitHub runs all of them except the browser and load tests on every push.
 - It runs on one computer, and only that computer can open it. Other people can't connect from their own devices.
 - An imported student has no password until they choose **Create an account**. Until then, anyone at this computer who knows the email address can do that for them.
 - Both sign-in pages show the test accounts and their password. They only exist in the demo data.
-- Messages appear inside the apps only. Nothing is sent by email or to a phone.
+- Messages appear inside the student app only, under Announcements. Nothing is sent by email or to a phone.
+- There is no Messages page and no notification bell. Staff can't see their task reminders, alerts and announcements, and organizers can't look up messages or retry failed ones.
 - The Hindi texts were not checked by a native speaker.

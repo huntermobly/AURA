@@ -9,9 +9,8 @@ import { stats } from "../../core/stats.js";
 import { DEFAULT_TEMPLATES, ensureDefaultTemplates } from "../../core/templates.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
-// Outbox, admin side: the Messages page's API. Messages wait here until
-// the delivery worker (messages/delivery.ts) shows them in the student app, or
-// to staff under the bell in the admin app.
+// Outbox, admin side. No admin screen uses these routes any more. Messages wait here until
+// the delivery worker (messages/delivery.ts) shows them in the student app.
 
 /** Per event: /api/admin/events/:eventId/outbox/... */
 export const outboxRouter = Router({ mergeParams: true });

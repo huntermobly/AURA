@@ -162,7 +162,7 @@ export function Operations() {
       <PageIntro
         eyebrow="EVENT DAY"
         title="Volunteer operations"
-        subtitle="Volunteers get a reminder 30 minutes before a task is due."
+        subtitle="Volunteers see their tasks under Tasks & help desk."
         actions={
           <button className="secondary" onClick={() => setMeals(true)}>
             Meals & counters

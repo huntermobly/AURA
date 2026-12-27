@@ -17,7 +17,6 @@ const ORGANIZER_PAGES: [string, string][] = [
   ["/schedule", "Schedule"],
   ["/problems", "Problem statements"],
   ["/announcements", "Announcements"],
-  ["/messages", "Messages"],
   ["/mentors", "Mentors"],
   ["/operations", "Volunteer ops"],
   ["/judging", "Judging setup"],
