@@ -15,7 +15,7 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | Route | Request | Response |
 |---|---|---|
 | `GET /public/event?code=HACK26` | — | `{ "id": "evt1", "name": "HACKOS Demo Hackathon 2026", "code": "HACK26", "mode": "offline", "startAt": "…", "endAt": "…", "tracks": ["AI", "FinTech"] }` |
-| `POST /auth/otp/request` (10 per 15 min) | `{ "phone": "9820000000", "eventId": "evt1" }` | `202 { "sent": true }` — code goes out on WhatsApp. Local emulators with `DEV_OTP=true` also return `"devCode": "123456"`. |
+| `POST /auth/otp/request` (10 per 15 min) | `{ "phone": "9820000000", "eventId": "evt1" }` | `202 { "code": "123456" }` — the app shows the code on screen; nothing is sent. |
 | `POST /auth/otp/verify` | `{ "phone": "9820000000", "eventId": "evt1", "code": "123456" }` | `{ "token": "<custom token>", "uid": "p001" }` → `signInWithCustomToken(auth, token)`. 5 attempts, 5-minute expiry. |
 | `POST /auth/email/claim` (header: email-link session's ID token) | `{ "eventId": "evt1" }` | `{ "token": "<custom token>", "uid": "p001", "existing": true }`. Sign in with the token: it's the participant account for that email (or this new account, now a participant). |
 | `POST /enroll` | `{ "eventId": "evt1", "token": "<from the enrollment link>", "devicePubKey": "<base64url, 65 bytes>" }` | `{ "credential": { "payload": {…}, "sig": "…" }, "backupCode": "GE9WRVN2", "organizerPubKey": "…", "uid": "p001", "profile": { "name": "…", "college": "…", "teamId": "…" } }` |
@@ -26,11 +26,11 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 |---|---|---|
 | `GET /me` | — | `{ "uid": "p001", "profile": { "name": "…", "college": "…", "skills": […], "photoUrl": "…" }, "registration": { "status": "eligible", "eligibility": {…}, "teamId": "…", … } }` |
 | `GET /status` | — | `{ "status": "room_assigned", "eligibility": { "result": "eligible", "reason": "All checks passed" }, "teamId": "team01", "slotId": "slot1", "roomId": "r1", "seat": "A101-3", "checkedInAt": null }` |
-| `GET /event` | — | `{ "id", "name", "code", "mode", "startAt", "endAt", "teamMin", "teamMax", "tracks", "rounds", "deadlines": { "teamLock", "submission" }, "teamsLocked", "submissionsLocked", "leaderboardVisible", "resultsPublishedAt", "meals": [{ "id", "name", "startAt", "endAt" }], "eligibilityRules", "content": { "venue", "tagline", "rulesUrl", "helpPhone", "whatsappNumber", "rules", "prizes", "alumni", "map": { "imageUrl", "markers": [{ "layer", "label", "x", "y" }] } } }` (content is edited in the admin app) |
-| `PUT /registration` | `{ "name": "Asha Rao", "email": "asha@x.in", "college": "SAKEC", "year": 2, "city": "Mumbai", "skills": ["react"], "track": "AI", "githubUsername": "asharao", "photoUrl": "https://res.cloudinary.com/…" }` | `201 { "registered": true }` — runs eligibility and duplicate checks, sends a WhatsApp confirmation. |
-| `PUT /profile` (any subset) | `{ "city": "Pune", "skills": ["react", "ml"], "notifications": { "announcements_WhatsApp": false } }` | `{ "saved": true }`. Notification keys are `<category>_<WhatsApp\|Push\|Email>` for categories `team`, `schedule`, `announcements`, `results`; a missing key means on. The outbox skips muted messages (status `skipped`); sign-in codes, receipts, command replies and emergencies always go. |
+| `GET /event` | — | `{ "id", "name", "code", "mode", "startAt", "endAt", "teamMin", "teamMax", "tracks", "rounds", "deadlines": { "teamLock", "submission" }, "teamsLocked", "submissionsLocked", "leaderboardVisible", "resultsPublishedAt", "meals": [{ "id", "name", "startAt", "endAt" }], "eligibilityRules", "content": { "venue", "tagline", "rulesUrl", "helpPhone", "rules", "prizes", "alumni", "map": { "imageUrl", "markers": [{ "layer", "label", "x", "y" }] } } }` (content is edited in the admin app) |
+| `PUT /registration` | `{ "name": "Asha Rao", "email": "asha@x.in", "college": "SAKEC", "year": 2, "city": "Mumbai", "skills": ["react"], "track": "AI", "githubUsername": "asharao", "photoUrl": "http://localhost:3000/uploads/…" }` | `201 { "registered": true }` — runs eligibility and duplicate checks, queues a confirmation message. |
+| `PUT /profile` (any subset) | `{ "city": "Pune", "skills": ["react", "ml"], "notifications": { "announcements_App": false } }` | `{ "saved": true }`. Notification keys are `<category>_App` for categories `team`, `schedule`, `announcements`, `results`; a missing key means on. The outbox skips muted messages (status `skipped`); receipts, ID links and emergencies always go. |
 | `POST /registration/recheck` | `{ "reason": "My college is a partner college" }` | `201 { "id": "<ticket id>" }` |
-| `POST /upload-signature` | `{ "folder": "photos" \| "submissions" \| "complaint-evidence" }` | `{ "uploadUrl", "apiKey", "timestamp", "folder", "allowed_formats", "signature", "maxBytes" }` — POST the file to `uploadUrl` as form data with these fields. |
+| `POST /uploads/:folder?name=<file name>` (`photos`, `submissions`, `videos`, `complaint-evidence`) | the file itself as the request body, `Content-Type: application/octet-stream` | `201 { "url": "http://localhost:3000/uploads/…" }`. Types and sizes: `UPLOAD_RULES` in `packages/shared/src/local.ts`. 400 for a wrong or renamed file, 413 when it is too big. |
 
 ## Team, matching, replacement
 
@@ -44,7 +44,7 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `DELETE /teams/:teamId/members/:uid` (leader, before lock) | — | `204` |
 | `POST /teams/withdraw` (after lock) | `{ "reason": "Exam clash" }` | `{ "replacementId": "…" }` — the replacement chain starts |
 | `POST /team-requests` | `{ "type": "join" \| "leave" \| "replace", "teamId": "team01", "reason": "…" }` | `201 { "id" }` |
-| `POST /teams/:teamId/invitations` (leader) | `{ "toUid": "p042" }` | `201 { "id" }` — WhatsApp invite |
+| `POST /teams/:teamId/invitations` (leader) | `{ "toUid": "p042" }` | `201 { "id" }` — the person gets a message |
 | `POST /invitations/:id/accept` · `/decline` | `{}` | `{ "ok": true }` — accepting joins the team (size and lock rules apply) |
 | `GET /matching` | — | `{ "suggestions": [{ "uid", "name", "skills", "score" }] }` |
 | `PUT /replacement/open` | `{ "on": true, "skills": ["ml"], "availability": "Full event" }` | the same object |
@@ -84,7 +84,7 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `GET /feed` | — | `[{ "id", "title", "body", "emergency", "createdAt", "seen" }]` (announcements for me) |
 | `GET /announcements` | — | all announcements |
 | `POST /announcements/:id/seen` | `{}` | `204` |
-| `PUT /fcm-token` | `{ "token": "<FCM token>", "topics": ["track_AI", "room_r1"] }` | `{ "registered": true, "topics": ["all", …] }` |
+| `GET /messages` | — | `[{ "id", "text", "sentAt" }]` — my own messages (reminders, receipts, ID links), newest first |
 
 ## Mentors and event day
 
@@ -103,8 +103,8 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 
 | Route | Request | Response |
 |---|---|---|
-| `GET /submission` | — | `{ "deadline", "locked", "teamId", "current": { "pptUrl", "videoUrl", "repoUrl", "version", "receiptId", "submittedAt" } \| null, "versions": [{ "version", "receiptId", "submittedAt" }] }` |
-| `POST /submissions` | `{ "pptUrl": "https://res.cloudinary.com/…", "videoUrl": "https://youtu.be/…", "repoUrl": "https://github.com/team/project" }` | `201 { "receiptId", "version" }` — 409 after the deadline (server time) |
+| `GET /submission` | — | `{ "deadline", "locked", "teamId", "current": { "pptUrl", "videoUrl", "repo", "version", "receiptId", "submittedAt" } \| null, "versions": [{ "version", "receiptId", "submittedAt" }] }` |
+| `POST /submissions` | `{ "pptUrl": "http://localhost:3000/uploads/…", "videoUrl": "http://localhost:3000/uploads/…", "repo": "team-project" }` (both files from `/uploads`; `repo` is plain text) | `201 { "receiptId", "version" }` — 409 after the deadline (server time) |
 | `GET /results` | — | `{ "leaderboard": { "teams": [{ "rank", "teamName", "total", "breakdown" }] }, "myScores": [{ "criteria", "total", "comment" }] }` — 403 until published |
 | `GET /certificates` | — | `[{ "id", "type", "rank", "downloadUrl": "/api/public/certificates/<id>/pdf" }]` |
 
@@ -114,7 +114,7 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 |---|---|---|
 | `GET /rewards` | — | my team's rewards with `status` and `history` |
 | `POST /rewards/:id/confirm` (delivered only) | `{}` | `{ "confirmed": true }` |
-| `GET /complaints` · `POST /complaints` | `{ "rewardId": "reward_1", "text": "Not received", "evidenceUrls": ["https://res.cloudinary.com/…"] }` | mine · `201 { "id" }` (3-day deadline, then escalates) |
+| `GET /complaints` · `POST /complaints` | `{ "rewardId": "reward_1", "text": "Not received", "evidenceUrls": ["http://localhost:3000/uploads/…"] }` | mine · `201 { "id" }` (3-day deadline, then escalates) |
 | `POST /complaints/:id/reply` · `/resolve` | `{ "note": "Still waiting" }` · `{}` | `{ "ok": true }` |
 | `GET /rating` · `POST /ratings` | `{ "scores": { "organization": 5, "mentors": 4, "judging": 4, "comms": 5, "infra": 3, "rewards": 4 }, "text": "Great" }` | `{ "canRate", "rating" }` · `201` (checked-in people, after the event, once) |
 | `GET /connections` | — | `[{ "id", "status", "incoming", "other": { "uid", "name" } }]` |

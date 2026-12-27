@@ -9,11 +9,11 @@ client and server agree.
 
 Full request/response examples for every route: [PARTICIPANT-API.md](PARTICIPANT-API.md).
 
-Public endpoints (App Check is enforced when configured):
+Public endpoints:
 
 | Method | Route | Body |
 |---|---|---|
-| POST | `/api/p/auth/otp/request` | `{ phone, eventId }` |
+| POST | `/api/p/auth/otp/request` | `{ phone, eventId }` → `{ code }` |
 | POST | `/api/p/auth/otp/verify` | `{ phone, eventId, code }` → Firebase custom token |
 | POST | `/api/p/enroll` | `{ eventId, token, devicePubKey }` |
 
@@ -22,36 +22,17 @@ from its custom claim; clients cannot select another event.
 
 | Area | Routes |
 |---|---|
-| Profile/status | `GET /me`, `GET /status`, `PUT /registration`, `POST /upload-signature` |
+| Profile/status | `GET /me`, `GET /status`, `PUT /registration`, `POST /uploads/:folder` |
 | Teams | `POST /teams`, `POST /teams/join`, `POST /teams/leave`, `POST /teams/withdraw`, `GET /teams/mine`, `POST /team-requests`, `GET /matching` |
 | Matching/community | `POST /connections`, `POST /connections/:id/respond`, `GET /community`, `PUT /community/opt-in` |
 | Replacement | `PUT /replacement/open`, `POST /replacements/:id/accept|decline`, `POST /waitlist/respond` |
 | JourneyLink | `PUT /travel`, `GET /circles/mine`, `POST /circles/:id/messages`, `POST /slots/:slotId/book` |
 | Digital ID | `POST /id/reissue` (initial enrollment uses the public route) |
-| Event content | `GET /schedule`, `GET /problems`, `GET /announcements`, `POST /announcements/:id/seen`, `PUT /fcm-token` |
+| Event content | `GET /schedule`, `GET /problems`, `GET /announcements`, `POST /announcements/:id/seen`, `GET /messages` |
 | Mentors | `GET /mentor-slots`, `POST|DELETE /mentor-slots/:id/book` |
 | Event day | `POST /progress`, `POST /tickets`, `GET /food-pass` |
 | Submission/results | `POST /submissions`, `GET /results`, `GET /certificates` |
 | After event | `POST /rewards/:id/confirm`, `POST /complaints`, `POST /ratings` |
-
-WhatsApp commands are case-insensitive: `STATUS`, `MY TEAM`, `MY ROOM`,
-`SCHEDULE`, `MENTOR`, `SUBMISSION`, and `HELP`. Replies are queued through the
-same transactional outbox as notifications.
-
-### WhatsApp login and smoke test
-
-1. Set `WA_ENABLED=true`, `WA_PRINT_QR=true`, Firebase credentials/emulator
-   settings, `DATA_ENC_KEY`, and `HASH_KEY` in `apps/server/.env`.
-2. Start the server with `pnpm --filter @hackos/server start`.
-3. In WhatsApp on the spare SIM: **Linked devices → Link a device**, then scan
-   the terminal QR.
-4. Confirm `waStatus/current.state == "connected"` and encrypted documents exist
-   in `waSession`.
-5. Restart the server. It must reconnect without another QR. Send `HELP` from a
-   registered participant phone and confirm exactly one outbox reply is sent.
-
-Never use a personal WhatsApp number. Baileys is unofficial; production should
-use the official WhatsApp Business API.
 
 ## Auth
 
@@ -100,7 +81,8 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/public/health` | `{ status, firestore, emulators }` |
+| GET | `/api/public/health` | `{ status, firestore }` |
+| GET | `/uploads/…` | Uploaded files. The names can't be guessed. |
 | POST | `/api/admin/auth/volunteer-login` | `{ eventCode, pin }` → `{ token, eventId, name, deviceId }`. Sign in with `signInWithCustomToken(auth, token)`. Keep `deviceId` on the device. |
 
 ### Staff (D5) — `/api/admin/staff`
@@ -128,7 +110,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| PUT | `content` | O | Replaces the event's `content`: `{ venue, tagline, rulesUrl, helpPhone, whatsappNumber, rules[], prizes[{ place, prize, tone }], alumni[{ name, year, now, url? }], map: { imageUrl, markers[{ layer: rooms\|food\|wash\|mentor\|gate, label, x, y }] } }`. `x`/`y` are percentages of the map image. The map image must be uploaded through `uploads/sign` with `{ folder: "venue" }`. Shown in the student app; edited on Overview → Participant page. |
+| PUT | `content` | O | Replaces the event's `content`: `{ venue, tagline, rulesUrl, helpPhone, rules[], prizes[{ place, prize, tone }], alumni[{ name, year, now }], map: { imageUrl, markers[{ layer: rooms\|food\|wash\|mentor\|gate, label, x, y }] } }`. `x`/`y` are percentages of the map image. The map image and the rules PDF must be uploaded through `uploads/venue`. Shown in the student app; edited on Overview → Participant page. |
 
 **Registrations and duplicates (D8)**
 
@@ -267,15 +249,17 @@ device's own fields.
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `announcements` | O | Newest first, with `recipients`, `seenCount`, `seenPct`. |
-| POST | `announcements` | O | `{ title, body, audience, emergency }` → `{ id, recipients, queued, pushed }`. Emergency = priority 0. Also pushes FCM topics `all`, `track_X`, `room_X`, `team_X`, `role_X`. |
+| POST | `announcements` | O | `{ title, body, audience, emergency }` → `{ id, recipients, queued }`. Emergency = priority 0. |
 | POST | `announcements/preview-audience` | O | `{ audience }` → `{ count }` |
-| POST | `announcements/ai-draft` | O | `{ notes, tone: friendly\|formal\|urgent }` → `{ title, body }`. Can take ~20 s when Gemini is busy. |
 
-**Outbox / WhatsApp dashboard (D19)**
+**Messages (D19)**
+
+Messages wait in the outbox until the server delivers them inside the student app
+(`messages/delivery.ts`, every 3 seconds).
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `outbox/status` | O | `{ connection, counts: { queued, sending, sent, failed } }`. `connection.waitingForWorker` until Phase 2. |
+| GET | `outbox/status` | O | `{ counts: { queued, sending, sent, failed } }` |
 | GET | `outbox/messages` | O | Filters `status`, `template`, `uid`; paginated, newest first. |
 | POST | `outbox/:id/retry` | O | Failed → queued. |
 | GET | `/api/admin/templates` | O | All templates, with `isDefault`. |
@@ -298,7 +282,7 @@ device's own fields.
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `tasks` | O (all), V (own) | |
-| POST | `tasks` | O | `{ title, assignedTo?, shift?, dueAt? }`. One WhatsApp reminder 30 min before `dueAt`. |
+| POST | `tasks` | O | `{ title, assignedTo?, shift?, dueAt? }`. One reminder 30 min before `dueAt`. |
 | PATCH | `tasks/:id` | O; V own (status/notes) | |
 | GET | `tickets?status=` | O, V | |
 | POST | `tickets/:id/assign` | O; V (claim for self) | `{ assignedTo }` |
@@ -328,10 +312,8 @@ device's own fields.
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | PUT | `submissions/settings` | O | `{ deadline?, locked? }` |
-| GET | `submissions` | O; J (assigned) | Summary list (GitHub counts only). |
-| GET | `submissions/:teamId` | O; J (assigned) | Full record with `github.timeline`, `contributors`, `flags`, `outsiders`, `readme`, and `versions`. |
-| POST | `submissions/:teamId/github/refresh` | O; J (assigned) | At most once per 10 min per repo (429 otherwise). |
-| POST | `submissions/:teamId/ai-summary` | O | → `{ aiSummary }` |
+| GET | `submissions` | O; J (assigned) | Summary list. |
+| GET | `submissions/:teamId` | O; J (assigned) | Full record with `versions`. |
 
 **Certificates (D25)**
 
@@ -349,8 +331,8 @@ device's own fields.
 | GET/POST | `rewards` | O | `{ prize, amount?, type, sponsor?, winnerTeamId?, dueAt }` |
 | PATCH | `rewards/:id` | O | Any subset; a new future `dueAt` clears `overdue`. |
 | POST | `rewards/:id/status` | O | `{ status, note? }`. Announced → Verified → Processing → Delivered; Disputed from any; Delivered needs proof. |
-| POST | `uploads/sign` | O | `{ folder: reward-proofs\|complaint-evidence }` → Cloudinary signed-upload params. |
-| POST | `rewards/:id/proof` | O | `{ proofUrl }` — must be on our Cloudinary account. |
+| POST | `uploads/:folder?name=` | O | `folder`: reward-proofs, complaint-evidence, venue. The file itself is the request body → `{ url }`. |
+| POST | `rewards/:id/proof` | O | `{ proofUrl }` — must be a file from `uploads`. |
 | GET | `complaints?status=` | O | |
 | POST | `complaints/:id/respond` | O | `{ note, status? }`. Cron escalates unresolved complaints past `deadline`. |
 | GET | `ratings` | O | `{ count, averages, items }` |
@@ -362,7 +344,7 @@ device's own fields.
 |---|---|---|---|
 | GET | `exports/{attendance,teams,eligibility,checkins,scores,leaderboard,rewards,audit}.csv` | O | UTF-8 with BOM, CRLF — opens directly in Excel. |
 | GET | `exports/summary.pdf` | O | One-page event summary. |
-| GET | `analytics` | O | `funnel`, `statusCounts`, `attendanceBySlot`, `attendanceRate`, `noShowRate`, `whatsappDeliveryRate`, `averageJudgeSpread`, `ratings`. |
+| GET | `analytics` | O | `funnel`, `statusCounts`, `attendanceBySlot`, `attendanceRate`, `noShowRate`, `messageDeliveryRate`, `averageJudgeSpread`, `ratings`. |
 
 ### Cron jobs (server)
 
@@ -392,8 +374,7 @@ Server functions to call from `/api/p/*` instead of re-implementing them:
 | Queue a message | `enqueue({ channel, uid, template, vars, dedupeKey, eventId })` in `core/outbox.ts` |
 | Phone/email storage and lookup | `encrypt`, `decrypt`, `hashPhone`, `hashEmail` in `core/crypto.ts` |
 | Food pass QR | `issueFoodPass(eventId, uid)` in `core/foodpass.ts` (valid 15 min) |
-| Signed Cloudinary uploads (photos, PPT/PDF, evidence) | `signUpload(folder, eventId)`, `isOurCloudinaryUrl` in `core/cloudinary.ts` |
-| GitHub insights after a submission | `refreshGithub(eventId, teamId, true)` in `admin/submissions/routes.ts` |
+| Save an uploaded file (photos, decks, videos, evidence) | `saveUpload(req, eventId, folder)` in `core/uploads.ts`; `isLocalUploadUrl` in `@hackos/shared/local` |
 | Render a message for sending | `render(body, vars)` in `core/templates.ts` |
 | Rate-limit OTP and enroll routes | `strictLimiter` in `core/rateLimit.ts` (10 per 15 min per IP) |
 

@@ -1,5 +1,7 @@
 # HACKOS Individual Work Plan — Divyam
 
+> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+
 > This individual file is extracted from the HACKOS Build Plan. The source task text, wording, ownership, dependencies and "Done when" criteria are preserved. Shared technical context, the relevant phase exit checklist, Phase 3 work for everyone, and unresolved team decisions are included so this file can be used independently.
 
 # HACKOS Build Plan
@@ -55,7 +57,6 @@ On the free Spark plan, **Cloud Functions and Cloud Storage for Firebase are not
 | Photos + PPT/PDF files | **Cloudinary free plan** (signed uploads from our server) | Replaces Firebase Storage. Check Cloudinary's current file size limit and compress photos to about 200×200. |
 | Demo videos | **YouTube (unlisted) or Google Drive link** | No storage cost or size limit |
 | Push notifications | Firebase Cloud Messaging (web push) | Free |
-| Email | Nodemailer + Gmail app password (or Resend free tier) | Free with daily limits |
 | SMS | **Dropped** | Not free. WhatsApp, push and email cover all messages. |
 | AI (announcement drafts, submission summaries) | **Gemini API free tier** (Google AI Studio key) | Rate-limited, fine for a hackathon |
 | GitHub insights | GitHub REST API with a personal access token | Free (5,000 requests/hour) |
@@ -127,7 +128,7 @@ hackos/
 └── docs/                 # API.md, DATA.md, this plan
 ```
 
-**Git rules:** `main` is always deployable and `dev` is the integration branch. Each feature goes on its own branch: `feat/<owner>-<feature>`. Merge with a PR, and one other teammate reviews. Never commit `.env` files or keys.
+**Git rules:** `main` is always deployable and `dev` is the integration branch. Each feature goes on its own branch: `feat/<owner>-<feature>`. Merge with a PR, and one other teammate reviews.
 
 ---
 
@@ -232,8 +233,7 @@ ECDSA P-256 with SHA-256, raw 64-byte signatures (IEEE P1363), raw 65-byte publi
 
 **D1. Accounts and project setup**
 - Create the Firebase project on **Spark**. Enable Firestore (region `asia-south1`, Mumbai), Auth (Google + email link), and Hosting with two sites (`hackos-admin`, `hackos-app`).
-- Create accounts and keys: Cloudinary, Gemini (AI Studio), GitHub personal access token, Gmail app password, Render.
-- Set up the monorepo (pnpm workspaces), TypeScript, ESLint, Prettier and `.env.example`.
+- Set up the monorepo (pnpm workspaces), TypeScript, ESLint and Prettier.
 - Set up the Firebase Emulator Suite (Firestore, Auth, Hosting) in `firebase.json`.
 - Add all three teammates to the Firebase project and the repo.
 - *Done when:* `pnpm dev` starts the emulators, server and both empty apps.
@@ -271,7 +271,6 @@ ECDSA P-256 with SHA-256, raw 64-byte signatures (IEEE P1363), raw 65-byte publi
 
 **D7. Seed and simulation scripts**
 - `seed.ts`: 1 event, 200 participants (some duplicates on purpose), 50 teams, 10 rooms, 6 arrival slots, 5 mentors, 5 judges, 10 volunteers, a rubric, and sample submissions with real public GitHub repos.
-- `gen-organizer-keys.ts`: generates the organizer keypair into `.env`.
 - `simulate-participant.ts`: creates test device keys and credentials, then generates **response QRs** for a given challenge. Phase 1 uses this to test the scanner without the participant app.
 - *Done when:* one command seeds the emulator with realistic data.
 

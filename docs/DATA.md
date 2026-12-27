@@ -21,10 +21,7 @@ Roles: SA super admin, O organizer, V volunteer, M mentor, J judge, P participan
 |---|---|---|---|---|
 | `users/{uid}` | Auth uid (imported participants: generated) | server | the user; O of the same event | Phone/email stored as AES-GCM `*Enc` + HMAC `*Hash`. Staff have `role`, `eventId`, `pinKey` (volunteers), `mentorTracks` (mentors). |
 | `uniqueKeys/{type_hash}` | `phone_<hash>` / `email_<hash>` | server | nobody | Created in the same transaction as the user: one account per phone/email. |
-| `outbox/{id}` | `${dedupeKey}_${uid}` | server (D), worker (M) | O, SA | `eventId`, `channel`, `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`. Deterministic IDs make retries safe. |
-| `inbox/{id}` | message ID | worker | nobody | Incoming WhatsApp (Phase 2). |
-| `waSession/{key}` | Baileys key | worker | nobody | Encrypted session (Phase 2). |
-| `waStatus/current` | fixed | worker | O, SA | Connection health for the dashboard. |
+| `outbox/{id}` | `${dedupeKey}_${uid}` | server | O, SA | `eventId`, `channel` (always `app`), `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`, `text` once sent. Deterministic IDs make retries safe. |
 | `templates/{id}` | template name | server (defaults), O via API | O, SA | `{{var}}` placeholders; defaults in `core/templates.ts`. |
 | `certificates/{certId}` | 12-char code | server | nobody (public API instead) | Verified at `/api/public/certificates/:id`. |
 
@@ -56,10 +53,10 @@ Roles: SA super admin, O organizer, V volunteer, M mentor, J judge, P participan
 | `travelPlans/{uid}`, `circles/{id}` | — | server (Phase 2) | O (+ participant rules in M19) | |
 | `rubric/{round}` | `current` or round ID | server | O, J | Weights total 100; frozen once a score is locked. |
 | `judgeAssignments/{judgeUid}` | judge uid | server | O; the judge | `teamIds`. |
-| `submissions/{teamId}` (+ `versions/{n}`) | team ID | server | O; assigned J | `github` insights cache, `aiSummary`. |
+| `submissions/{teamId}` (+ `versions/{n}`) | team ID | server | O; assigned J | `pptUrl`, `videoUrl` (uploaded files), `repo` (plain text). |
 | `scores/{judgeUid_teamId}` | deterministic | server | O; the judge | `round`, `criteria`, `total` (0–100), `locked`. |
 | `leaderboard/current` | fixed | server | O, J; participants when visible | `teams[]`, `outlierJudges[]`, `consistency[]`. |
-| `rewards/{id}` | auto | server | O | `status` pipeline, `history[]`, `overdue`, `proofUrl` (Cloudinary). |
+| `rewards/{id}` | auto | server | O | `status` pipeline, `history[]`, `overdue`, `proofUrl` (uploaded file). |
 | `complaints/{id}` | auto | server | O | `deadline`, `history[]`, `escalatedAt`. |
 | `ratings/{uid}` | user uid | server | O | One per participant. |
 | `connections/{id}` | auto | server (Phase 2) | O | |

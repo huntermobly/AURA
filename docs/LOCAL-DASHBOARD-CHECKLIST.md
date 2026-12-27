@@ -1,5 +1,7 @@
 # Local dashboard checklist
 
+> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+
 ## Done — ready to view locally
 
 - [x] Admin dashboard remains a separate Vite app on `http://localhost:5173`.

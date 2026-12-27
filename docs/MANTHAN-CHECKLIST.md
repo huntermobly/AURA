@@ -1,5 +1,7 @@
 # Manthan implementation checklist
 
+> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+
 - [x] M1 participant middleware and `/api/p` foundation
 - [x] M2 QR login, encrypted Firestore auth state, batched keys, reconnect/backoff, status
 - [x] M3 transactional outbox, retries, stale-lock recovery, throttling, email/push

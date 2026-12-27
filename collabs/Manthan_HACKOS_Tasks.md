@@ -1,5 +1,7 @@
 # HACKOS Individual Work Plan — Manthan
 
+> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+
 > This individual file is extracted from the HACKOS Build Plan. The source task text, wording, ownership, dependencies and "Done when" criteria are preserved. Shared technical context, the relevant phase exit checklist, Phase 3 work for everyone, and unresolved team decisions are included so this file can be used independently.
 
 # HACKOS Build Plan
@@ -55,7 +57,6 @@ On the free Spark plan, **Cloud Functions and Cloud Storage for Firebase are not
 | Photos + PPT/PDF files | **Cloudinary free plan** (signed uploads from our server) | Replaces Firebase Storage. Check Cloudinary's current file size limit and compress photos to about 200×200. |
 | Demo videos | **YouTube (unlisted) or Google Drive link** | No storage cost or size limit |
 | Push notifications | Firebase Cloud Messaging (web push) | Free |
-| Email | Nodemailer + Gmail app password (or Resend free tier) | Free with daily limits |
 | SMS | **Dropped** | Not free. WhatsApp, push and email cover all messages. |
 | AI (announcement drafts, submission summaries) | **Gemini API free tier** (Google AI Studio key) | Rate-limited, fine for a hackathon |
 | GitHub insights | GitHub REST API with a personal access token | Free (5,000 requests/hour) |
@@ -127,7 +128,7 @@ hackos/
 └── docs/                 # API.md, DATA.md, this plan
 ```
 
-**Git rules:** `main` is always deployable and `dev` is the integration branch. Each feature goes on its own branch: `feat/<owner>-<feature>`. Merge with a PR, and one other teammate reviews. Never commit `.env` files or keys.
+**Git rules:** `main` is always deployable and `dev` is the integration branch. Each feature goes on its own branch: `feat/<owner>-<feature>`. Merge with a PR, and one other teammate reviews.
 
 ---
 
