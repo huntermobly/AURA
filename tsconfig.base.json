@@ -14,8 +14,7 @@
     "forceConsistentCasingInFileNames": true,
     "paths": {
       "@aura/shared": ["./packages/shared/src/index.ts"],
-      "@aura/shared/local": ["./packages/shared/src/local.ts"],
-      "@aura/shared/crypto": ["./packages/shared/src/crypto/index.ts"]
+      "@aura/shared/local": ["./packages/shared/src/local.ts"]
     },
     "noEmit": true
   }
