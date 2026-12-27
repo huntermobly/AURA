@@ -140,6 +140,10 @@ h1, h2, h3, h4 { color: var(--ink); }
   border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink); box-shadow: var(--shadow-card); transition: background 0.15s;
 }
 .round-btn:hover { background: var(--paper); }
+.bell { position: relative; }
+.bell b { position: absolute; top: -2px; right: -2px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #e5294f; color: #fff; font-size: 11px; line-height: 19px; text-align: center; }
+.my-messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.my-messages li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--glass-line); border-radius: 14px; white-space: pre-line; overflow-wrap: anywhere; }
 .account-chip { display: flex; align-items: center; gap: 10px; padding: 5px 16px 5px 5px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); }
 .avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(135deg, #a5a8fb, #7c74f2); flex-shrink: 0; }
 .account strong { display: block; font-size: 13px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,4 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Timestamp } from "firebase-admin/firestore";
 import { COL, type Channel, type Priority } from "@hackos/shared";
 import { db } from "./firebase.js";
 import { stats } from "./stats.js";
@@ -69,4 +69,14 @@ export async function enqueueMany(messages: EnqueueInput[]): Promise<number> {
   }
   await writer.close();
   return created;
+}
+
+/** Delivered messages for one person at one event, newest first. */
+export async function messagesFor(eventId: string, uid: string, { announcements }: { announcements: boolean }) {
+  const snap = await db.collection(COL.outbox).where("to.uid", "==", uid).where("status", "==", "sent").get();
+  return snap.docs
+    .filter((d) => d.get("eventId") === eventId && (announcements || d.get("template") !== "announcement"))
+    .map((d) => ({ id: d.id, text: (d.get("text") as string | undefined) ?? "", sentAt: d.get("sentAt") as Timestamp }))
+    .sort((a, b) => b.sentAt.toMillis() - a.sentAt.toMillis())
+    .slice(0, 100);
 }

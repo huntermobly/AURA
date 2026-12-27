@@ -260,6 +260,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `outbox/status` | O | `{ counts: { queued, sending, sent, failed } }` |
+| GET | `my-messages` | any staff | `{ items: [{ id, text, sentAt }] }`: the caller's own reminders, alerts and announcements. |
 | GET | `outbox/messages` | O | Filters `status`, `template`, `uid`; paginated, newest first. |
 | POST | `outbox/:id/retry` | O | Failed → queued. |
 | GET | `/api/admin/templates` | O | All templates, with `isDefault`. |

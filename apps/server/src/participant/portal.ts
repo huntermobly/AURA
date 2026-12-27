@@ -1,7 +1,7 @@
 import type { Router } from "express";
 import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { z } from "zod";
-import { COL, EventContent } from "@hackos/shared";
+import { EventContent } from "@hackos/shared";
 import { isLocalUploadUrl } from "@hackos/shared/local";
 import { removeMemberTx } from "../admin/teams/membership.js";
 import { param } from "../core/auth.js";
@@ -9,6 +9,7 @@ import { encrypt, hashEmail, normalizeEmail } from "../core/crypto.js";
 import { col, getEvent } from "../core/events.js";
 import { db } from "../core/firebase.js";
 import { conflict, forbidden, notFound } from "../core/http.js";
+import { messagesFor } from "../core/outbox.js";
 import { parseBody } from "../core/validate.js";
 import { matchTravelCircles } from "./circles.js";
 import { joinTeam } from "./team.js";
@@ -414,12 +415,7 @@ export function registerPortalRoutes(r: Router) {
   /** Messages for this person: enrollment links, invitations, receipts, reminders. Announcements are in /feed. */
   r.get("/messages", async (req, res) => {
     const { eventId, uid } = mine(req);
-    const s = await db.collection(COL.outbox).where("to.uid", "==", uid).where("status", "==", "sent").get();
-    const items = s.docs
-      .filter((d) => d.get("eventId") === eventId && d.get("template") !== "announcement")
-      .map((d) => ({ id: d.id, text: (d.get("text") as string | undefined) ?? "", sentAt: d.get("sentAt") as Timestamp }))
-      .sort((a, b) => b.sentAt.toMillis() - a.sentAt.toMillis());
-    res.json(items.slice(0, 100));
+    res.json(await messagesFor(eventId, uid, { announcements: false }));
   });
 
   /** Announcements for me, with whether I've seen each. */

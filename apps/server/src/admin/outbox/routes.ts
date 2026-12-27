@@ -4,12 +4,14 @@ import { writeAudit } from "../../core/audit.js";
 import { eventIdOf, param, requireRole } from "../../core/auth.js";
 import { db } from "../../core/firebase.js";
 import { conflict, notFound } from "../../core/http.js";
+import { messagesFor } from "../../core/outbox.js";
 import { stats } from "../../core/stats.js";
 import { DEFAULT_TEMPLATES, ensureDefaultTemplates } from "../../core/templates.js";
 import { parseBody, parseQuery } from "../../core/validate.js";
 
 // Outbox, admin side (plan D19): the Messages page's API. Messages wait here until
-// the delivery worker (messages/delivery.ts) shows them in the student app.
+// the delivery worker (messages/delivery.ts) shows them in the student app, or
+// to staff under the bell in the admin app.
 
 /** Per event: /api/admin/events/:eventId/outbox/... */
 export const outboxRouter = Router({ mergeParams: true });
@@ -49,6 +51,11 @@ outboxRouter.get("/outbox/messages", requireRole("organizer"), async (req, res) 
   const hasMore = items.length > q.limit;
   const pageItems = hasMore ? items.slice(0, q.limit) : items;
   res.json({ items: pageItems, next: hasMore ? pageItems[pageItems.length - 1]!.id : null });
+});
+
+/** The signed-in staff member's own messages: task reminders, alerts and announcements. */
+outboxRouter.get("/my-messages", requireRole("organizer", "volunteer", "mentor", "judge"), async (req, res) => {
+  res.json({ items: await messagesFor(eventIdOf(req), req.user!.uid, { announcements: true }) });
 });
 
 /** Puts a failed message back in the queue. */

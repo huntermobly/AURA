@@ -49,7 +49,7 @@ export function Messages() {
 
   return (
     <div>
-      <PageIntro eyebrow="MESSAGING" title="Messages" subtitle="Reminders, receipts and links, delivered in the student app under Announcements → Messages." />
+      <PageIntro eyebrow="MESSAGING" title="Messages" subtitle="Reminders, receipts and links, shown in the student app under Announcements → Messages, and to staff under the bell." />
       <div className="stat-grid">
         <StatCard label="Queued" value={c.queued ?? 0} foot={`${c.sending ?? 0} sending now`} />
         <StatCard label="Sent" value={c.sent ?? 0} />

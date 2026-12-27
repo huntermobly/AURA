@@ -6,6 +6,7 @@ import { useSession } from "../auth/Session";
 import { useEvent } from "../lib/event";
 import { label } from "../lib/format";
 import { useOnline } from "../lib/online";
+import { MyMessages } from "./MyMessages";
 import { navFor } from "./nav";
 import { Brand } from "../components/AuraLogo";
 import { LogOut, Menu, Moon, Sun } from "lucide-react";
@@ -94,6 +95,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <button className="round-btn" onClick={toggle} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} title={theme === "light" ? "Dark theme" : "Light theme"}>
               {theme === "light" ? <Moon size={20} strokeWidth={1.9} /> : <Sun size={20} strokeWidth={1.9} />}
             </button>
+            <MyMessages key={user?.uid} />
             <div className="account-chip">
               <div className="avatar">{(user?.displayName || user?.email || "A").slice(0, 1).toUpperCase()}</div>
               <div>

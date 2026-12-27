@@ -80,6 +80,18 @@ describe("messages delivered inside the app", () => {
     expect((await api().get("/api/p/messages")).status).toBe(401);
   });
 
+  it("shows staff their own messages in the admin app", async () => {
+    await db.collection(COL.users).doc("vol1").set({ name: "Vol", role: "volunteer", eventId: E });
+    await send("task", { uid: "vol1", template: "task_reminder", vars: { title: "Water desk", dueAt: "10:30" } });
+    await send("note", { uid: "vol1", template: "announcement", vars: { title: "Lunch", body: "At one" } });
+    expect(await deliverQueued()).toBe(2);
+    const route = `/api/admin/events/${E}/my-messages`;
+    const mine = await api().get(route).set(bearer(await tokenFor("vol1", { role: "volunteer", eventId: E })));
+    expect(mine.body.items.map((m: { text: string }) => m.text).sort()).toEqual(["Lunch\n\nAt one", 'Reminder: "Water desk" is due at 10:30.']);
+    expect((await api().get(route).set(bearer(org))).body.items).toEqual([]);
+    expect((await api().get(route).set(bearer(p1))).status).toBe(403);
+  });
+
   it("delivers emergencies first", async () => {
     await send("normal", { priority: 1 });
     await send("urgent", { priority: 0 });
