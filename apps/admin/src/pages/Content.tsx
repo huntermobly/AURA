@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { EventContent, type MapMarker } from "@hackos/shared";
 import { Field, ListInput, PageIntro, Panel } from "../components/common";
-import { api } from "../api/client";
+import { uploadFile } from "../api/client";
 import { useEvent } from "../lib/event";
 import { errorMessage, useAction } from "../lib/hooks";
 import { useToast } from "../ui/ToastContext";
@@ -31,26 +31,21 @@ export function Content() {
     setC(saved);
   }
   const [layer, setLayer] = useState<MapMarker["layer"]>("rooms");
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<"map" | "rules" | null>(null);
   const set = <K extends keyof EventContent>(k: K, v: EventContent[K]) => setC({ ...c, [k]: v });
 
-  const uploadMap = async (file?: File) => {
-    if (!file) return;
-    setUploading(true);
+  const upload = async (what: "map" | "rules", file?: File) => {
+    if (!file || !base) return;
+    setUploading(what);
     try {
-      const sig = await api<Record<string, string | number> & { uploadUrl: string; maxBytes: number }>(`${base}/uploads/sign`, { method: "POST", body: { folder: "venue" } });
-      if (file.size > sig.maxBytes) throw new Error(`File is over ${Math.round(sig.maxBytes / 1_048_576)} MB`);
-      const form = new FormData();
-      form.append("file", file);
-      for (const k of ["api_key", "timestamp", "signature", "folder", "allowed_formats"]) form.append(k, String(k === "api_key" ? sig.apiKey : sig[k]));
-      const json = (await (await fetch(sig.uploadUrl, { method: "POST", body: form })).json()) as { secure_url?: string; error?: { message: string } };
-      if (!json.secure_url) throw new Error(json.error?.message ?? "Upload failed");
-      set("map", { ...c.map, imageUrl: json.secure_url });
-      show("Map uploaded. Click on it to add markers, then save.", "success");
+      const url = await uploadFile(base, "venue", file);
+      if (what === "map") set("map", { ...c.map, imageUrl: url });
+      else set("rulesUrl", url);
+      show(what === "map" ? "Map uploaded. Click on it to add markers, then save." : "Rules uploaded. Save to publish them.", "success");
     } catch (e) {
       show(errorMessage(e), "error");
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
@@ -74,7 +69,7 @@ export function Content() {
       <PageIntro
         eyebrow="OVERVIEW"
         title="Participant page"
-        subtitle="Venue, help contacts, rules, prizes, alumni and the venue map shown in the student app."
+        subtitle="Venue, help phone, rules, prizes, alumni and the venue map shown in the student app."
         actions={
           <button className="primary" disabled={busy || !base} onClick={save}>
             Save changes
@@ -91,11 +86,18 @@ export function Content() {
             <Field label="Help phone" hint="Venue doctor or emergency number on the help desk">
               <input value={c.helpPhone} onChange={(e) => set("helpPhone", e.target.value)} placeholder="+91 22 0000 0000" />
             </Field>
-            <Field label="Organizers' WhatsApp" hint="Digits with country code, e.g. 919820000000">
-              <input value={c.whatsappNumber} inputMode="numeric" onChange={(e) => set("whatsappNumber", e.target.value.replace(/\D/g, ""))} />
-            </Field>
-            <Field label="Full rules (PDF link)">
-              <input type="url" value={c.rulesUrl} onChange={(e) => set("rulesUrl", e.target.value)} placeholder="https://…" />
+            <Field label="Full rules (PDF)" hint={c.rulesUrl ? "Students see it after you save." : "Up to 5 MB"}>
+              <div className="inline-row">
+                <label className="secondary">
+                  {uploading === "rules" ? "Uploading…" : c.rulesUrl ? "Replace" : "Upload"}
+                  <input type="file" accept="application/pdf" hidden disabled={uploading !== null} onChange={(e) => void upload("rules", e.target.files?.[0])} />
+                </label>
+                {c.rulesUrl && (
+                  <a href={c.rulesUrl} target="_blank" rel="noreferrer">
+                    Open
+                  </a>
+                )}
+              </div>
             </Field>
           </div>
           <Field label="Tagline on the Event page">
@@ -138,8 +140,8 @@ export function Content() {
         title="Venue map"
         actions={
           <label className="secondary">
-            {uploading ? "Uploading…" : c.map.imageUrl ? "Replace image" : "Upload map image"}
-            <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploading} onChange={(e) => void uploadMap(e.target.files?.[0])} />
+            {uploading === "map" ? "Uploading…" : c.map.imageUrl ? "Replace image" : "Upload map image"}
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploading !== null} onChange={(e) => void upload("map", e.target.files?.[0])} />
           </label>
         }
       >
@@ -184,7 +186,7 @@ export function Content() {
       <Panel
         title="Alumni"
         actions={
-          <button className="secondary" onClick={() => set("alumni", [...c.alumni, { name: "", year: "", now: "", url: "" }])}>
+          <button className="secondary" onClick={() => set("alumni", [...c.alumni, { name: "", year: "", now: "" }])}>
             + Alumnus
           </button>
         }
@@ -193,7 +195,7 @@ export function Content() {
         <table className="edit-table">
           {c.alumni.length > 0 && (
             <thead>
-              <tr><th>Name</th><th>Edition and result</th><th>Now</th><th>Profile link</th><th /></tr>
+              <tr><th>Name</th><th>Edition and result</th><th>Now</th><th /></tr>
             </thead>
           )}
           <tbody>
@@ -204,7 +206,6 @@ export function Content() {
                   <td><input aria-label="Name" value={a.name} onChange={edit("name")} /></td>
                   <td><input aria-label="Edition" value={a.year} onChange={edit("year")} placeholder="HACKOS 2025 · Winner" /></td>
                   <td><input aria-label="Now" value={a.now} onChange={edit("now")} placeholder="SDE at Microsoft" /></td>
-                  <td><input aria-label="Profile link" type="url" value={a.url ?? ""} onChange={edit("url")} placeholder="https://linkedin.com/in/…" /></td>
                   <td><button className="text-button danger-text" onClick={() => set("alumni", c.alumni.filter((_, j) => j !== i))}>Remove</button></td>
                 </tr>
               );

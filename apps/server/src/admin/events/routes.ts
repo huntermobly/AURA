@@ -1,7 +1,5 @@
 import { Router } from "express";
 import { EventBody, EventContent, EventPatchBody, DOC } from "@hackos/shared";
-import { isOurCloudinaryUrl } from "../../core/cloudinary.js";
-import { HttpError } from "../../core/http.js";
 import { writeAudit } from "../../core/audit.js";
 import { requireEventAccess, requireRole, param } from "../../core/auth.js";
 import { eventRef, getEvent } from "../../core/events.js";
@@ -90,8 +88,6 @@ eventsRouter.patch("/:eventId", requireEventAccess, requireRole("organizer"), as
 eventsRouter.put("/:eventId/content", requireEventAccess, requireRole("organizer"), async (req, res) => {
   const eventId = param(req, "eventId");
   const content = parseBody(req, EventContent);
-  if (content.map.imageUrl && !isOurCloudinaryUrl(content.map.imageUrl))
-    throw new HttpError(400, "BAD_UPLOAD_URL", "Upload the venue map through HACKOS");
   const batch = db.batch();
   batch.update(eventRef(eventId), { content });
   await writeAudit({ eventId, actor: req.user!.uid, action: "event.content", target: eventId, after: content }, batch);

@@ -1,7 +1,8 @@
 import type { Router } from "express";
 import { FieldValue, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { z } from "zod";
-import { EventContent } from "@hackos/shared";
+import { COL, EventContent } from "@hackos/shared";
+import { isLocalUploadUrl } from "@hackos/shared/local";
 import { removeMemberTx } from "../admin/teams/membership.js";
 import { param } from "../core/auth.js";
 import { encrypt, hashEmail, normalizeEmail } from "../core/crypto.js";
@@ -71,7 +72,7 @@ export function registerPortalRoutes(r: Router) {
         city: z.string().trim().optional(),
         skills: z.array(z.string().trim().min(1)).max(30).optional(),
         githubUsername: z.string().trim().optional(),
-        photoUrl: z.url().optional(),
+        photoUrl: z.url().refine(isLocalUploadUrl, "Upload the photo through the app").optional(),
         track: z.string().trim().optional(),
         notifications: z.record(z.string(), z.boolean()).optional(),
       }),
@@ -351,7 +352,7 @@ export function registerPortalRoutes(r: Router) {
     res.json({
       ...base,
       teamId,
-      current: cur.exists ? { pptUrl: cur.get("pptUrl"), videoUrl: cur.get("videoUrl"), repoUrl: cur.get("repoUrl"), description: cur.get("description") ?? null, version: cur.get("version"), receiptId: cur.get("receiptId"), submittedAt: cur.get("submittedAt") } : null,
+      current: cur.exists ? { pptUrl: cur.get("pptUrl"), videoUrl: cur.get("videoUrl"), repo: cur.get("repo"), description: cur.get("description") ?? null, version: cur.get("version"), receiptId: cur.get("receiptId"), submittedAt: cur.get("submittedAt") } : null,
       versions: versions.docs.map((v) => ({ version: v.get("version"), receiptId: v.get("receiptId"), submittedAt: v.get("submittedAt"), pptUrl: v.get("pptUrl") ?? null, description: v.get("description") ?? null })),
     });
   });
@@ -408,6 +409,17 @@ export function registerPortalRoutes(r: Router) {
         return { id: d.id, status: d.get("status"), incoming: d.get("toUid") === uid, other: names.get(other) ?? { uid: other } };
       }),
     );
+  });
+
+  /** Messages for this person: enrollment links, invitations, receipts, reminders. Announcements are in /feed. */
+  r.get("/messages", async (req, res) => {
+    const { eventId, uid } = mine(req);
+    const s = await db.collection(COL.outbox).where("to.uid", "==", uid).where("status", "==", "sent").get();
+    const items = s.docs
+      .filter((d) => d.get("eventId") === eventId && d.get("template") !== "announcement")
+      .map((d) => ({ id: d.id, text: (d.get("text") as string | undefined) ?? "", sentAt: d.get("sentAt") as Timestamp }))
+      .sort((a, b) => b.sentAt.toMillis() - a.sentAt.toMillis());
+    res.json(items.slice(0, 100));
   });
 
   /** Announcements for me, with whether I've seen each. */

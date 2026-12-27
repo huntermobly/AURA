@@ -1,6 +1,5 @@
 import {
   AddWaitlistBody,
-  AiDraftBody,
   AnnouncementBody,
   AudiencePreviewBody,
   AutoAssignBody,
@@ -72,7 +71,6 @@ const rules: [RegExp, Parser][] = [
   [/\/schedule\/preview-audience$/, AudiencePreviewBody],
   [/\/schedule$/, ScheduleBody],
   [/\/problems$/, ProblemBody],
-  [/\/announcements\/ai-draft$/, AiDraftBody],
   [/\/announcements\/preview-audience$/, AudiencePreviewBody],
   [/\/announcements$/, AnnouncementBody],
   [/\/mentors\/[^/]+\/tracks$/, MentorTracksBody],

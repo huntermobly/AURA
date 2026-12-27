@@ -1,3 +1,4 @@
+import { uploadProblem, type UploadFolder } from "@hackos/shared/local";
 import { auth } from "../firebase";
 import { validateRequestBody } from "./validation";
 
@@ -32,6 +33,21 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
   if (!contentType.includes("json")) return await response.blob() as T;
   return await response.json() as T;
+}
+
+/** Saves a file on the local server and returns its address. `base` is the event's API path. */
+export async function uploadFile(base: string, folder: UploadFolder, file: File): Promise<string> {
+  const problem = uploadProblem(folder, file.name, file.size);
+  if (problem) throw new Error(problem);
+  const token = await auth.currentUser?.getIdToken();
+  const response = await fetch(`/api/admin${base}/uploads/${folder}?name=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: file,
+  });
+  const json = (await response.json().catch(() => null)) as { url?: string; message?: string; error?: string } | null;
+  if (!response.ok || !json?.url) throw new ApiError(json?.message || `Upload failed (${response.status})`, response.status, json?.error);
+  return json.url;
 }
 
 export const eventPath = (eventId: string, path: string) => `/events/${encodeURIComponent(eventId)}/${path.replace(/^\//, "")}`;

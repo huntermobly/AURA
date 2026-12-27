@@ -12,6 +12,7 @@ import {
   StaffRole,
   TaskStatus,
 } from "./enums.js";
+import { isLocalUploadUrl } from "./local.js";
 import { EligibilityRules, RubricCriterion } from "./schemas.js";
 
 // Request bodies and queries for /api/admin/* (plan 4.6). Dates are ISO strings
@@ -217,11 +218,6 @@ export const AnnouncementBody = z.object({
 });
 export type AnnouncementBody = z.infer<typeof AnnouncementBody>;
 
-export const AiDraftBody = z.object({
-  notes: z.string().trim().min(3).max(2000),
-  tone: z.enum(["friendly", "formal", "urgent"]).default("friendly"),
-});
-
 // ---------- D19 outbox ----------
 
 export const TemplateBody = z.object({ channel: Channel, body: z.string().min(1).max(1000) });
@@ -327,7 +323,8 @@ export const RewardStatusBody = z.object({ status: RewardStatus, note: z.string(
 export const RewardProofBody = z.object({ proofUrl: z.url() });
 export const ComplaintRespondBody = z.object({ note: z.string().trim().min(1), status: ComplaintStatus.optional() });
 export const RatingResponseBody = z.object({ response: z.string().trim().min(1) });
-export const UploadSignatureBody = z.object({ folder: z.enum(["reward-proofs", "complaint-evidence", "venue"]) });
+/** Folders an organizer uploads to. */
+export const AdminUploadFolder = z.enum(["reward-proofs", "complaint-evidence", "venue"]);
 
 /** Venue map marker: x and y are percentages of the map image's width and height. */
 export const MapMarker = z.object({
@@ -338,23 +335,28 @@ export const MapMarker = z.object({
 });
 export type MapMarker = z.infer<typeof MapMarker>;
 
+/** A file on our own local server, or empty. */
+const uploadedFile = z
+  .string()
+  .refine((v) => v === "" || isLocalUploadUrl(v), "Upload the file through the app")
+  .default("");
+
 /** What participants see on the Event page, venue map and Community (edited in the admin app). */
 export const EventContent = z.object({
   venue: z.string().trim().max(120).default(""),
   tagline: z.string().trim().max(300).default(""),
-  rulesUrl: z.union([z.url(), z.literal("")]).default(""),
+  /** Full rules, an uploaded PDF. */
+  rulesUrl: uploadedFile,
   helpPhone: z.string().trim().max(30).default(""),
-  /** Organizers' WhatsApp number, digits with country code (for "WhatsApp HELP"). */
-  whatsappNumber: z.string().regex(/^\d{0,15}$/, "Digits only, with country code").default(""),
   rules: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
   prizes: z
     .array(z.object({ place: z.string().trim().min(1).max(40), prize: z.string().trim().min(1).max(120), tone: z.enum(["amber", "slate", "rose", "indigo"]).default("indigo") }))
     .max(12)
     .default([]),
   alumni: z
-    .array(z.object({ name: z.string().trim().min(1).max(80), year: z.string().trim().max(80), now: z.string().trim().max(80), url: z.union([z.url(), z.literal("")]).optional() }))
+    .array(z.object({ name: z.string().trim().min(1).max(80), year: z.string().trim().max(80), now: z.string().trim().max(80) }))
     .max(30)
     .default([]),
-  map: z.object({ imageUrl: z.union([z.url(), z.literal("")]).default(""), markers: z.array(MapMarker).max(80).default([]) }).default({ imageUrl: "", markers: [] }),
+  map: z.object({ imageUrl: uploadedFile, markers: z.array(MapMarker).max(80).default([]) }).default({ imageUrl: "", markers: [] }),
 });
 export type EventContent = z.infer<typeof EventContent>;

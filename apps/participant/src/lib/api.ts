@@ -1,3 +1,4 @@
+import { uploadProblem, type UploadFolder } from '@hackos/shared/local'
 import { auth } from '../firebase'
 
 // Calls the participant API (/api/p, proxied by Vite in dev) with the signed-in
@@ -10,10 +11,9 @@ export class ApiError extends Error {
   }
 }
 
-export const OFFLINE_MESSAGE = 'You’re offline. Try again when you’re connected.'
+export const OFFLINE_MESSAGE = 'The local server isn’t answering. Check that pnpm dev is running.'
 
 export async function api<T>(path: string, options: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
-  if (!navigator.onLine) throw new ApiError(OFFLINE_MESSAGE, 0, 'OFFLINE')
   const token = options.token ?? (await auth.currentUser?.getIdToken())
   const res = await send(`/api/p${path}`, {
     method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
@@ -32,7 +32,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return data as T
 }
 
-/** fetch, with a network failure reported as being offline. */
+/** fetch, with a clear message when the local server doesn't answer. */
 async function send(url: string, init: RequestInit) {
   try {
     return await fetch(url, init)
@@ -43,28 +43,36 @@ async function send(url: string, init: RequestInit) {
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-/** Signed upload to Cloudinary (photos, decks, complaint evidence). Returns the file's URL. */
-export async function uploadFile(folder: 'photos' | 'submissions' | 'complaint-evidence', file: Blob, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
-  const sig = await api<Record<string, string | number> & { uploadUrl: string; apiKey: string; maxBytes: number }>('/upload-signature', { body: { folder } })
-  if (file.size > sig.maxBytes) throw new Error(`File is over ${Math.round(sig.maxBytes / 1_048_576)} MB`)
-  const form = new FormData()
-  form.append('file', file)
-  form.append('api_key', String(sig.apiKey))
-  for (const k of ['timestamp', 'signature', 'folder', 'allowed_formats']) form.append(k, String(sig[k]))
+const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }
+
+/** Saves a file on the local server (photos, decks, videos, complaint evidence). Returns its address. */
+export async function uploadFile(folder: UploadFolder, file: Blob, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
+  const name = file instanceof File ? file.name : `file.${EXTENSION[file.type] ?? 'bin'}`
+  const problem = uploadProblem(folder, name, file.size)
+  if (problem) throw new Error(problem)
+  const token = await auth.currentUser?.getIdToken()
   return new Promise((resolve, reject) => {
+    // XMLHttpRequest, because fetch can't report upload progress.
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', sig.uploadUrl)
+    xhr.open('POST', `/api/p/uploads/${folder}?name=${encodeURIComponent(name)}`)
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100))
     xhr.onload = () => {
-      const json = JSON.parse(xhr.responseText || '{}') as { secure_url?: string; error?: { message: string } }
-      if (json.secure_url) resolve(json.secure_url)
-      else reject(new Error(json.error?.message ?? 'Upload failed'))
+      let json: { url?: string; message?: string } = {}
+      try {
+        json = JSON.parse(xhr.responseText) as typeof json
+      } catch {
+        // not JSON: reported below
+      }
+      if (xhr.status < 300 && json.url) resolve(json.url)
+      else reject(new Error(json.message ?? `Upload failed (${xhr.status})`))
     }
-    xhr.onerror = () => reject(new Error('Upload failed: check your connection'))
+    xhr.onerror = () => reject(new Error(OFFLINE_MESSAGE))
     signal?.addEventListener('abort', () => {
       xhr.abort()
       reject(new Error('Upload cancelled'))
     })
-    xhr.send(form)
+    xhr.send(file)
   })
 }

@@ -158,7 +158,7 @@ h1, h2, h3, h4 { color: var(--ink); }
 .page-intro { margin: 0 0 22px; }
 
 /* ---------- buttons ---------- */
-.primary, .secondary, .google-button {
+.primary, .secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border-radius: 16px; padding: 10px 20px; font-size: 14px; font-weight: 600; text-decoration: none; transition: filter 0.15s, background 0.15s;
 }
@@ -276,9 +276,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-500); wi
 .login-box > .brand { margin-bottom: 40px; padding: 0; }
 .login-box h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; }
 .muted { font-size: 15px; color: var(--muted); }
-.google-button { width: 100%; margin-top: 26px; padding: 12px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-soft); }
-.google-button:hover { background: var(--brand-50); }
-.google-button b { color: #4285f4; }
 .or { display: flex; align-items: center; gap: 10px; margin: 20px 0; color: var(--faint); font-size: 12px; font-weight: 600; }
 .or span { flex: 1; height: 1px; background: var(--line); }
 .login-box form { display: grid; gap: 12px; }

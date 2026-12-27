@@ -137,11 +137,11 @@ export default function Onboarding() {
               <p className="mt-2 text-center text-[11px] text-faint">{tr("Cropped and compressed to 200×200 (~18 KB)")}</p>
             </div>
             <div className="space-y-5">
-              <Field label={tr("GitHub username")} hint={tr("Used to show your commits to judges. Make sure your repo commits use this account.")}>
+              <Field label={tr("GitHub username")} hint={tr("Optional. Shown to your teammates.")}>
                 <Input icon={<GithubIcon size={16} />} value={form.githubUsername} onChange={set('githubUsername')} />
               </Field>
-              <InfoNote>{tr("When you finish, we check eligibility automatically. You’ll see the result on your Home and Event pages, and get a WhatsApp message.")}</InfoNote>
-              <label className="flex items-start gap-2.5 text-sm text-ink-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-500" /> {tr("I agree to the event code of conduct and allow organizers to contact me on WhatsApp.")}</label>
+              <InfoNote>{tr("When you finish, we check eligibility automatically. You’ll see the result on your Home and Event pages.")}</InfoNote>
+              <label className="flex items-start gap-2.5 text-sm text-ink-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-500" /> {tr("I agree to the event code of conduct and allow organizers to contact me.")}</label>
             </div>
           </div>
         )}

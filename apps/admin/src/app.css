@@ -86,8 +86,6 @@
 .member-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .member-list.scroll { max-height: 50vh; overflow: auto; }
 .audit-list li { font-size: 13px; border-left: 2px solid var(--line); padding-left: 8px; }
-.commit-list li { font-size: 13px; }
-.commit-list code { font: 12px var(--mono); background: var(--soft); padding: 1px 4px; border-radius: 6px; }
 .timeline { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .timeline li { font-size: 12px; padding: 4px 8px; border-radius: 20px; background: var(--soft); color: var(--muted); text-transform: capitalize; }
 .timeline li.done { background: var(--good-bg); color: var(--good); }

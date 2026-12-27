@@ -25,7 +25,6 @@ import {
   TeamChangeType,
   TeamStatus,
   TicketStatus,
-  WaConnectionState,
   WaitlistStatus,
 } from "./enums.js";
 
@@ -94,29 +93,10 @@ export const OutboxMessage = z.object({
   lockedAt: FirestoreTimestamp.optional(),
   createdAt: FirestoreTimestamp,
   sentAt: FirestoreTimestamp.optional(),
+  /** The finished text, filled in when it is delivered. */
+  text: z.string().optional(),
 });
 export type OutboxMessage = z.infer<typeof OutboxMessage>;
-
-export const InboxMessage = z.object({
-  from: z.string(),
-  text: z.string(),
-  receivedAt: FirestoreTimestamp,
-  processed: z.boolean(),
-  command: z.string().optional(),
-});
-export type InboxMessage = z.infer<typeof InboxMessage>;
-
-export const WaSession = z.object({ data: z.string() });
-export type WaSession = z.infer<typeof WaSession>;
-
-export const WaStatus = z.object({
-  state: WaConnectionState,
-  lastConnectedAt: FirestoreTimestamp.optional(),
-  queued: z.number().int(),
-  sentToday: z.number().int(),
-  failedToday: z.number().int(),
-});
-export type WaStatus = z.infer<typeof WaStatus>;
 
 export const Certificate = z.object({
   uid: id,
@@ -224,7 +204,8 @@ export const Team = z.object({
   memberUids: z.array(id),
   track: z.string().optional(),
   status: TeamStatus,
-  repoUrl: url.optional(),
+  /** Name or folder of the team's code, shown as text. */
+  repo: z.string().optional(),
 });
 export type Team = z.infer<typeof Team>;
 
@@ -461,50 +442,16 @@ export type Rubric = z.infer<typeof Rubric>;
 export const JudgeAssignment = z.object({ teamIds: z.array(id) });
 export type JudgeAssignment = z.infer<typeof JudgeAssignment>;
 
-export const CommitFlagReason = z.enum(["before_start", "after_deadline"]);
-export const GithubInsights = z.object({
-  repo: z.string(), // "owner/name"
-  commits: z.number().int(),
-  /** Newest first, at most 300. */
-  timeline: z.array(
-    z.object({
-      sha: z.string(),
-      date: z.string(), // ISO
-      author: z.string(), // GitHub login, or the git author name if unlinked
-      message: z.string(),
-      uid: id.optional(), // team member matched by githubUsername
-      flag: CommitFlagReason.optional(),
-    }),
-  ),
-  contributors: z.array(
-    z.object({
-      login: z.string(),
-      commits: z.number().int(),
-      additions: z.number().int().optional(),
-      deletions: z.number().int().optional(),
-      uid: id.optional(),
-    }),
-  ),
-  flags: z.array(z.object({ sha: z.string(), reason: CommitFlagReason })),
-  /** Commit authors not matched to any team member. */
-  outsiders: z.array(z.string()),
-  readme: z.string().optional(), // first 20 KB
-  fetchedAt: FirestoreTimestamp.optional(),
-});
-export type GithubInsights = z.infer<typeof GithubInsights>;
-
 /** submissions/{teamId} holds the latest version; submissions/{teamId}/versions/{n} holds each one. */
 export const Submission = z.object({
+  /** Deck and demo video: files on the local server. */
   pptUrl: url.optional(),
   videoUrl: url.optional(),
-  repoUrl: url.optional(),
+  repo: z.string().optional(),
   submittedAt: FirestoreTimestamp, // server time
   version: z.number().int().min(1),
   receiptId: z.string(),
-  github: GithubInsights.optional(),
-  githubError: z.string().optional(),
   description: z.string().optional(),
-  aiSummary: z.string().optional(),
 });
 export type Submission = z.infer<typeof Submission>;
 

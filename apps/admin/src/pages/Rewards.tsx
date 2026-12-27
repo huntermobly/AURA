@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { REWARD_TRANSITIONS } from "@hackos/shared";
 import { DataTable, DateTimeInput, Dialog, Field, Loader, PageIntro, Panel, Status } from "../components/common";
-import { api } from "../api/client";
+import { uploadFile } from "../api/client";
 import { useEvent } from "../lib/event";
 import { errorMessage, useAction, useApi } from "../lib/hooks";
 import { fmtDate } from "../lib/format";
@@ -161,15 +161,8 @@ function RewardDialog({ reward, onClose }: { reward: Partial<Reward>; onClose: (
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const sig = await api<Record<string, string | number> & { uploadUrl: string; maxBytes: number }>(`${base}/uploads/sign`, { method: "POST", body: { folder: "reward-proofs" } });
-      if (file.size > sig.maxBytes) throw new Error(`File is over ${Math.round(sig.maxBytes / 1_048_576)} MB`);
-      const form = new FormData();
-      form.append("file", file);
-      for (const k of ["api_key", "timestamp", "signature", "folder", "allowed_formats"]) form.append(k, String(k === "api_key" ? sig.apiKey : sig[k]));
-      const res = await fetch(sig.uploadUrl, { method: "POST", body: form });
-      const json = (await res.json()) as { secure_url?: string; error?: { message: string } };
-      if (!json.secure_url) throw new Error(json.error?.message ?? "Upload failed");
-      await run("POST", `${base}/rewards/${reward.id}/proof`, { proofUrl: json.secure_url }, "Proof uploaded");
+      const proofUrl = await uploadFile(base!, "reward-proofs", file);
+      await run("POST", `${base}/rewards/${reward.id}/proof`, { proofUrl }, "Proof uploaded");
     } catch (e) {
       show(errorMessage(e), "error");
     } finally {
@@ -280,7 +273,7 @@ function ComplaintDialog({ complaint, onClose }: { complaint: Complaint; onClose
       )}
       {complaint.status !== "resolved" && (
         <>
-          <Field label="Reply (sent to them on WhatsApp)">
+          <Field label="Reply (sent to them in the student app)">
             <textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="dialog-actions">

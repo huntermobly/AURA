@@ -2,23 +2,21 @@ import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
+import { isLocalUploadUrl } from "@hackos/shared/local";
 import { allotOne } from "../admin/allotment/allotment.service.js";
 import { completeEnrollment, enrollWithToken, reissueId } from "../admin/digital-id/credentials.js";
 import { runEligibility } from "../admin/eligibility/engine.js";
 import { accept, decline, onWithdraw } from "../admin/replacement/replacement.service.js";
 import { respondToOffer } from "../admin/replacement/waitlist.js";
-import { refreshGithub } from "../admin/submissions/routes.js";
 import { detectDuplicates } from "../admin/registrations/duplicates.js";
-import { isOurCloudinaryUrl, signUpload } from "../core/cloudinary.js";
 import { decrypt, encrypt, hashEmail, normalizeEmail } from "../core/crypto.js";
 import { col, eventRef, getEvent } from "../core/events.js";
 import { db } from "../core/firebase.js";
-import { app } from "../core/firebase.js";
-import { getMessaging } from "firebase-admin/messaging";
 import { issueFoodPass } from "../core/foodpass.js";
-import { conflict, forbidden, HttpError, notFound } from "../core/http.js";
+import { conflict, forbidden, notFound } from "../core/http.js";
 import { enqueue } from "../core/outbox.js";
 import { strictLimiter } from "../core/rateLimit.js";
+import { saveUpload } from "../core/uploads.js";
 import { parseBody } from "../core/validate.js";
 import { claimByEmail, OtpRequest, OtpVerify, requestOtp, verifyOtp } from "./auth.js";
 import { requireParticipant } from "./middleware.js";
@@ -31,7 +29,8 @@ const body =
   (req: Parameters<typeof parseBody>[0]) =>
     parseBody(req, schema);
 const id = z.string().trim().min(1);
-const url = z.url();
+/** A file uploaded to our own local server. */
+const uploadUrl = z.url().refine(isLocalUploadUrl, "Upload the file through the app");
 const iso = z.iso.datetime({ offset: true });
 const participant = (eventId: string, uid: string) => col(eventId, "participants").doc(uid);
 const mine = (req: Express.Request) => ({ eventId: req.user!.eventId, uid: req.user!.uid });
@@ -74,10 +73,10 @@ participantRouter.get("/me", async (req, res) => {
     db.collection("users").doc(uid).get(),
     participant(eventId, uid).get(),
   ]);
-  // Never send hashes, ciphertext or push tokens; the email goes out decrypted for the owner.
+  // Never send hashes or ciphertext; the email goes out decrypted for the owner.
   const raw = u.data();
   const profile = raw
-    ? Object.fromEntries(Object.entries(raw).filter(([k]) => !/(Enc|Hash)$/.test(k) && k !== "fcmTokens"))
+    ? Object.fromEntries(Object.entries(raw).filter(([k]) => !/(Enc|Hash)$/.test(k)))
     : null;
   if (profile && typeof raw?.emailEnc === "string") profile.email = decrypt(raw.emailEnc);
   res.json({ uid, profile, registration: p.data() ?? null });
@@ -116,7 +115,7 @@ participantRouter.put("/registration", async (req, res) => {
       skills: z.array(z.string().trim().min(1)).max(30),
       track: id,
       githubUsername: z.string().trim().optional(),
-      photoUrl: url.optional(),
+      photoUrl: uploadUrl.optional(),
     }),
   )(req);
   const { eventId, uid } = mine(req);
@@ -159,7 +158,7 @@ participantRouter.put("/registration", async (req, res) => {
   await runEligibility(eventId, uid);
   await detectDuplicates(eventId);
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: "registration_confirmed",
     vars: { name: b.name },
@@ -168,12 +167,11 @@ participantRouter.put("/registration", async (req, res) => {
   });
   res.status(201).json({ registered: true });
 });
-participantRouter.post("/upload-signature", async (req, res) => {
-  const { eventId } = mine(req);
-  const { folder } = body(
-    z.object({ folder: z.enum(["photos", "submissions", "complaint-evidence"]) }),
-  )(req);
-  res.json(signUpload(folder, eventId));
+/** Saves a file on this computer: the request body is the file, `?name=` its original name. */
+const UploadFolders = z.enum(["photos", "submissions", "videos", "complaint-evidence"]);
+participantRouter.post("/uploads/:folder", async (req, res) => {
+  const folder = UploadFolders.parse(req.params.folder);
+  res.status(201).json(await saveUpload(req, mine(req).eventId, folder));
 });
 
 participantRouter.post("/teams", async (req, res) => {
@@ -309,7 +307,7 @@ participantRouter.post("/teams/:teamId/invitations", async (req, res) => {
     createdAt: FieldValue.serverTimestamp(),
   });
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid: toUid,
     template: "command_reply",
     vars: { reply: `You were invited to join ${team.get("name")}. Open HACKOS to respond.` },
@@ -404,7 +402,7 @@ participantRouter.post("/slots/:slotId/book", async (req, res) => {
   });
   const room = await allotOne(eventId, uid);
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: "slot_booked",
     vars: { slotId: slot.id, room: room?.roomId ?? "pending" },
@@ -457,29 +455,6 @@ participantRouter.post("/announcements/:id/seen", async (req, res) => {
     .set({ seenAt: FieldValue.serverTimestamp() });
   res.status(204).end();
 });
-participantRouter.put("/fcm-token", async (req, res) => {
-  const { uid, eventId } = mine(req);
-  const b = body(
-    z.object({
-      token: id,
-      topics: z
-        .array(id.regex(/^[A-Za-z0-9-_.~%]+$/))
-        .max(10)
-        .default(["all"]),
-    }),
-  )(req);
-  const topics = [...new Set(["all", ...b.topics])];
-  await Promise.all(topics.map((topic) => getMessaging(app).subscribeToTopic(b.token, topic)));
-  await db
-    .collection("users")
-    .doc(uid)
-    .set(
-      { fcmTokens: FieldValue.arrayUnion(b.token), fcmTopics: topics, eventId },
-      { merge: true },
-    );
-  res.json({ registered: true, topics });
-});
-
 participantRouter.get("/mentor-slots", async (req, res) => {
   const { eventId } = mine(req);
   const s = await col(eventId, "mentorSlots")
@@ -553,21 +528,12 @@ participantRouter.post("/submissions", async (req, res) => {
   const { eventId, uid } = mine(req);
   const b = body(
     z.object({
-      pptUrl: url,
-      videoUrl: url,
-      repoUrl: z
-        .url()
-        .refine(
-          (v) => /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(v),
-          "GitHub repository URL required",
-        ),
+      pptUrl: uploadUrl,
+      videoUrl: uploadUrl,
+      repo: z.string().trim().min(1).max(200),
       description: z.string().trim().max(1000).optional(),
     }),
   )(req);
-  if (!isOurCloudinaryUrl(b.pptUrl))
-    throw new HttpError(400, "BAD_UPLOAD_URL", "Upload the deck through HACKOS");
-  if (!/(youtube\.com|youtu\.be|drive\.google\.com)/.test(b.videoUrl))
-    throw new HttpError(400, "BAD_VIDEO_URL", "Use YouTube or Google Drive");
   const [event, p] = await Promise.all([getEvent(eventId), participant(eventId, uid).get()]);
   if (event.submissionsLocked || Date.now() > event.deadlines.submission.toMillis())
     throw conflict("Submission deadline passed");
@@ -585,14 +551,13 @@ participantRouter.post("/submissions", async (req, res) => {
     .set({ ...b, submittedAt, version, receiptId, submittedBy: uid });
   await participant(eventId, uid).update({ status: "submitted" });
   await enqueue({
-    channel: "whatsapp",
+    channel: "app",
     uid,
     template: "submission_receipt",
     vars: { receiptId, version: String(version) },
     dedupeKey: `submission_${receiptId}`,
     eventId,
   });
-  void refreshGithub(eventId, teamId, true).catch(console.error);
   res.status(201).json({ receiptId, version });
 });
 participantRouter.get("/results", async (req, res) => {
@@ -662,11 +627,9 @@ participantRouter.post("/complaints", async (req, res) => {
     z.object({
       rewardId: id.optional(),
       text: z.string().min(3),
-      evidenceUrls: z.array(url).max(10).default([]),
+      evidenceUrls: z.array(uploadUrl).max(10).default([]),
     }),
   )(req);
-  if (b.evidenceUrls.some((e) => !isOurCloudinaryUrl(e)))
-    throw new HttpError(400, "BAD_UPLOAD_URL", "Upload evidence through HACKOS");
   const r = await col(eventId, "complaints").add({
     ...b,
     uid,

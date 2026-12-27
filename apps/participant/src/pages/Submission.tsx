@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
-import { CheckCircle2, CircleAlert, Clock, Download, FileText, Lock, MessageCircle, Receipt, UploadCloud, Video, X } from 'lucide-react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { UPLOAD_RULES } from '@hackos/shared/local'
+import { CheckCircle2, Clock, Download, FileText, FolderGit2, Lock, MessageCircle, Receipt, UploadCloud, Video, X } from 'lucide-react'
 import { Card, CardHeader, PageHeader } from '../components/ui/Card'
-import { GithubIcon, KV, Progress } from '../components/ui/Misc'
+import { KV, Progress } from '../components/ui/Misc'
 import { Pill } from '../components/ui/Badge'
 import { Field, Input, Textarea } from '../components/ui/Form'
 import { Countdown, InfoNote } from '../components/ui/Preview'
@@ -17,28 +18,31 @@ import { tr } from '../i18n/strings'
 type Version = { version: number; submittedAt: string; receiptId: string; files: string; note: string }
 const fileName = (u?: string | null) => (u ? decodeURIComponent(u.split('/').pop() ?? '') : '—')
 
-/** PPT/PDF upload, video + repo links, versions, receipt, deadline lock (plan S11, M16). */
+const mb = (folder: 'submissions' | 'videos') => UPLOAD_RULES[folder].maxBytes / 1_048_576
+
+/** PPT/PDF and demo video upload, repo name, versions, receipt, deadline lock (plan S11, M16). */
 export default function Submission() {
   const { data: sub, isLoading } = useSubmission()
   const { data: teamView } = useTeam()
-  const team = { name: teamView?.team?.name ?? 'Your team', repoUrl: teamView?.team?.repoUrl ?? '' }
+  const team = { name: teamView?.team?.name ?? 'Your team', repo: teamView?.team?.repo ?? '' }
   const now = useNow(30_000)
   const { run, busy } = useAct()
   const cur = sub?.current
-  const [video, setVideo] = useState('')
+  const [videoUrl, setVideoUrl] = useState('')
   const [repo, setRepo] = useState('')
   const [desc, setDesc] = useState('')
   const [pptUrl, setPptUrl] = useState('')
-  const [upload, setUpload] = useState<{ name: string; size: number; pct: number } | null>(null)
+  const [upload, setUpload] = useState<{ folder: 'submissions' | 'videos'; name: string; size: number; pct: number } | null>(null)
   const abort = useRef<AbortController | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLInputElement>(null)
   // Fill the form from the latest version once it loads (adjusted during render, not in an effect).
-  const source = cur ? `v${cur.version}` : team.repoUrl ? `repo:${team.repoUrl}` : ''
+  const source = cur ? `v${cur.version}` : team.repo ? `repo:${team.repo}` : ''
   const [filled, setFilled] = useState('')
   if (source && filled !== source) {
     setFilled(source)
-    if (cur) { setVideo(cur.videoUrl ?? ''); setRepo(cur.repoUrl ?? ''); setDesc(cur.description ?? ''); setPptUrl(cur.pptUrl ?? '') }
-    else setRepo((x) => x || team.repoUrl)
+    if (cur) { setVideoUrl(cur.videoUrl ?? ''); setRepo(cur.repo ?? ''); setDesc(cur.description ?? ''); setPptUrl(cur.pptUrl ?? '') }
+    else setRepo((x) => x || team.repo)
   }
   const [receipt, setReceipt] = useState<Version | null>(null)
   const locked = Boolean(sub?.locked)
@@ -47,16 +51,15 @@ export default function Submission() {
     return { version: v.version, receiptId: v.receiptId, submittedAt: fmtDT(v.submittedAt), files: fileName(full.pptUrl), note: full.description || `Version ${v.version}` }
   })
   const cd = countdown(sub?.deadline, now)
-  const videoOk = /^https:\/\/(www\.)?(youtube\.com|youtu\.be|drive\.google\.com)\//.test(video)
-  const repoOk = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(repo)
-  const pick = async (f?: File) => {
-    if (!f) return
+  const pick = async (folder: 'submissions' | 'videos', f?: File) => {
+    if (!f || upload) return
     abort.current = new AbortController()
-    setUpload({ name: f.name, size: f.size, pct: 0 })
+    setUpload({ folder, name: f.name, size: f.size, pct: 0 })
     try {
-      const u = await uploadFile('submissions', f, (pct) => setUpload({ name: f.name, size: f.size, pct }), abort.current.signal)
-      setPptUrl(u)
-      toast(tr("Deck uploaded"), { kind: 'success' })
+      const u = await uploadFile(folder, f, (pct) => setUpload({ folder, name: f.name, size: f.size, pct }), abort.current.signal)
+      if (folder === 'videos') setVideoUrl(u)
+      else setPptUrl(u)
+      toast(folder === 'videos' ? tr("Video uploaded") : tr("Deck uploaded"), { kind: 'success' })
     } catch (e) {
       toast(errorText(e), { kind: 'error' })
     } finally {
@@ -65,8 +68,9 @@ export default function Submission() {
   }
   const submit = () => {
     if (!pptUrl) return toast(tr("Upload your presentation first"), { kind: 'error' })
-    if (!repoOk) return toast(tr("Enter your GitHub repository URL (https://github.com/team/project)"), { kind: 'error' })
-    void run<{ receiptId: string; version: number }>('POST', '/submissions', { pptUrl, videoUrl: video.trim(), repoUrl: repo.trim().replace(/\/$/, ''), description: desc.trim() || undefined }, (x) => `Version ${x.version} received · receipt ${x.receiptId.slice(0, 8)}`)
+    if (!videoUrl) return toast(tr("Upload your demo video first"), { kind: 'error' })
+    if (!repo.trim()) return toast(tr("Enter your repository name"), { kind: 'error' })
+    void run<{ receiptId: string; version: number }>('POST', '/submissions', { pptUrl, videoUrl, repo: repo.trim(), description: desc.trim() || undefined }, (x) => `Version ${x.version} received · receipt ${x.receiptId.slice(0, 8)}`)
   }
   const downloadReceipt = (v: Version) => {
     const text = `Submission receipt\n\nReceipt ID: ${v.receiptId}\nTeam: ${team.name}\nVersion: v${v.version}\nServer time: ${v.submittedAt}\nFile: ${v.files}\n`
@@ -98,41 +102,14 @@ export default function Submission() {
         <Card className={cn('p-6', locked && 'opacity-70')}>
           <CardHeader title={locked ? tr("Final submission") : `${tr("Submit version")} ${versions.length + 1}`} subtitle={tr("All three fields are checked before saving")} />
           <fieldset disabled={locked || !sub?.teamId} className="mt-5 space-y-5">
-            <div>
-              <p className="label">{tr("Presentation (PPT or PDF, up to 20 MB)")}</p>
-              <input ref={fileRef} type="file" accept=".ppt,.pptx,.pdf" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-              <button type="button" onClick={() => fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files[0]) }} className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 px-6 py-8 text-center transition hover:border-brand-400 disabled:cursor-not-allowed">
-                <UploadCloud size={30} className="text-brand-500" />
-                <p className="mt-2 text-sm font-semibold text-ink">{tr("Drop your file here or")} <span className="text-brand-600">{tr("browse")}</span></p>
-                <p className="text-xs text-muted">{tr(".pptx, .ppt or .pdf")}</p>
-              </button>
-              {upload && (
-                <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line p-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600"><FileText size={18} /></span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex justify-between text-sm"><span className="truncate font-semibold text-ink">{upload.name}</span><span className="text-muted">{upload.pct}%</span></div>
-                    <Progress value={upload.pct} className="mt-1.5" />
-                    <p className="mt-1 text-xs text-muted">{((upload.size * upload.pct) / 100 / 1_048_576).toFixed(1)} {tr("of")} {(upload.size / 1_048_576).toFixed(1)} {tr("MB · uploading")}</p>
-                  </div>
-                  <button type="button" aria-label={tr("Cancel upload")} className="rounded-lg p-1.5 text-faint hover:bg-rose-50 hover:text-rose-600" onClick={() => abort.current?.abort()}><X size={16} /></button>
-                </div>
-              )}
-              {!upload && pptUrl && (
-                <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line p-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600"><FileText size={18} /></span>
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{fileName(pptUrl)}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-emerald-600"><CheckCircle2 size={12} /> {tr("Uploaded")}</p></div>
-                </div>
-              )}
-            </div>
-            <Field label={tr("Demo video link")} hint={video && !videoOk ? <span className="flex items-center gap-1 text-rose-600"><CircleAlert size={13} /> {tr("Use a YouTube (unlisted is fine) or Google Drive link.")}</span> : video ? <span className="flex items-center gap-1 text-emerald-600"><CheckCircle2 size={13} /> {tr("Looks good: YouTube link")}</span> : tr("YouTube (unlisted) or Google Drive, max 3 minutes")}>
-              <Input icon={<Video size={16} />} value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://youtu.be/…" className={video && !videoOk ? 'border-rose-300' : ''} />
-            </Field>
-            <Field label={tr("GitHub repository")} hint={tr("Must be public until judging ends. Judges see commit history from all team members.")}>
-              <Input icon={<GithubIcon size={16} />} value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/team/project" className={repo && !repoOk ? 'border-rose-300' : ''} />
+            <FileBox label={`${tr("Presentation (PPT or PDF)")} · ${mb('submissions')} MB`} types={tr(".pptx, .ppt or .pdf")} accept=".ppt,.pptx,.pdf" icon={<FileText size={18} />} inputRef={fileRef} url={pptUrl} upload={upload?.folder === 'submissions' ? upload : null} onPick={(f) => void pick('submissions', f)} onCancel={() => abort.current?.abort()} />
+            <FileBox label={`${tr("Demo video, 3 minutes at most")} · ${mb('videos')} MB`} types={tr(".mp4 or .webm")} accept=".mp4,.webm" icon={<Video size={18} />} inputRef={videoRef} url={videoUrl} upload={upload?.folder === 'videos' ? upload : null} onPick={(f) => void pick('videos', f)} onCancel={() => abort.current?.abort()} />
+            <Field label={tr("Repository name")} hint={tr("So judges know which project is yours. Plain text, not a link.")}>
+              <Input icon={<FolderGit2 size={16} />} value={repo} maxLength={200} onChange={(e) => setRepo(e.target.value)} placeholder="team-project" />
             </Field>
             <Field label={tr("Short description (optional)")}><Textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("One or two lines about what you built")} /></Field>
           </fieldset>
-          {!locked && <div className="mt-6 flex flex-wrap items-center justify-end gap-3"><span className="text-xs text-muted">{tr("You can submit again until the deadline.")}</span><button className="btn-primary" disabled={!videoOk || !pptUrl || !!upload || busy || !sub?.teamId} onClick={submit}>{tr("Submit version")} {versions.length + 1}</button></div>}
+          {!locked && <div className="mt-6 flex flex-wrap items-center justify-end gap-3"><span className="text-xs text-muted">{tr("You can submit again until the deadline.")}</span><button className="btn-primary" disabled={!videoUrl || !pptUrl || !repo.trim() || !!upload || busy || !sub?.teamId} onClick={submit}>{tr("Submit version")} {versions.length + 1}</button></div>}
         </Card>
 
         <div className="space-y-5">
@@ -152,7 +129,7 @@ export default function Submission() {
               </ol>
             )}
           </Card>
-          <InfoNote icon={<MessageCircle size={15} />}>{tr("Every receipt is also sent to your team on WhatsApp.")}</InfoNote>
+          <InfoNote icon={<MessageCircle size={15} />}>{tr("Every receipt is also sent to your team: Announcements → Messages.")}</InfoNote>
         </div>
       </div>
 
@@ -170,6 +147,50 @@ export default function Submission() {
           </div>
         )}
       </Modal>
+    </div>
+  )
+}
+
+interface FileBoxProps {
+  label: string
+  types: string
+  accept: string
+  icon: ReactNode
+  inputRef: RefObject<HTMLInputElement | null>
+  url: string
+  upload: { name: string; size: number; pct: number } | null
+  onPick: (f?: File) => void
+  onCancel: () => void
+}
+
+/** Drop area for one file, with progress and the uploaded file under it. */
+function FileBox({ label, types, accept, icon, inputRef, url, upload, onPick, onCancel }: FileBoxProps) {
+  return (
+    <div>
+      <p className="label">{label}</p>
+      <input ref={inputRef} type="file" accept={accept} hidden onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = '' }} />
+      <button type="button" onClick={() => inputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]) }} className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 px-6 py-8 text-center transition hover:border-brand-400 disabled:cursor-not-allowed">
+        <UploadCloud size={30} className="text-brand-500" />
+        <p className="mt-2 text-sm font-semibold text-ink">{tr("Drop your file here or")} <span className="text-brand-600">{tr("browse")}</span></p>
+        <p className="text-xs text-muted">{types}</p>
+      </button>
+      {upload && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line p-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">{icon}</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex justify-between text-sm"><span className="truncate font-semibold text-ink">{upload.name}</span><span className="text-muted">{upload.pct}%</span></div>
+            <Progress value={upload.pct} className="mt-1.5" />
+            <p className="mt-1 text-xs text-muted">{((upload.size * upload.pct) / 100 / 1_048_576).toFixed(1)} {tr("of")} {(upload.size / 1_048_576).toFixed(1)} {tr("MB · uploading")}</p>
+          </div>
+          <button type="button" aria-label={tr("Cancel upload")} className="rounded-lg p-1.5 text-faint hover:bg-rose-50 hover:text-rose-600" onClick={onCancel}><X size={16} /></button>
+        </div>
+      )}
+      {!upload && url && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line p-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">{icon}</span>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{fileName(url)}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-emerald-600"><CheckCircle2 size={12} /> {tr("Uploaded")}</p></div>
+        </div>
+      )}
     </div>
   )
 }
