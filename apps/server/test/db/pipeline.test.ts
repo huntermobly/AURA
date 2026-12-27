@@ -191,13 +191,14 @@ describe("allotment", () => {
     expect((await col(E, "participants").doc(p.id).get()).get("roomId")).toBe(target.id);
     expect(await auditFor(E, "allotment.move")).toHaveLength(1);
 
-    // Read again: the move above may have changed how many people are in it.
-    const full = await rooms.docs.find((r) => r.id !== target.id)!.ref.get();
-    await full!.ref.update({ capacity: full!.get("occupied") });
-    const p2 = (await col(E, "participants").where("teamId", "==", "team06").get()).docs.find((x) => x.get("roomId") !== full!.id)!;
-    const refused = await api().post(`/api/admin/events/${E}/participants/${p2.id}/move`).set(bearer(org)).send({ roomId: full!.id, reason: "Test" });
+    // Someone else, and a room that isn't theirs. It is read again, because the move
+    // above may have changed how many people are in it.
+    const p2 = (await col(E, "participants").where("teamId", "==", "team06").get()).docs[0]!;
+    const full = await rooms.docs.find((r) => r.id !== target.id && r.id !== p2.get("roomId"))!.ref.get();
+    await full.ref.update({ capacity: full.get("occupied") });
+    const refused = await api().post(`/api/admin/events/${E}/participants/${p2.id}/move`).set(bearer(org)).send({ roomId: full.id, reason: "Test" });
     expect(refused.status).toBe(409);
-    await full!.ref.update({ capacity: full!.get("capacity") });
+    await full.ref.update({ capacity: full.get("capacity") });
   });
 });
 
