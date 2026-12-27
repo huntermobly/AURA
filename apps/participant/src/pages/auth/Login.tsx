@@ -18,7 +18,7 @@ export default function Login({ mode = 'login' }: { mode?: 'login' | 'signup' })
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const signup = mode === 'signup'
-  // Only the demo data has a test account; `pnpm seed` makes its password.
+  // Only the demo data has a test account; `npm run seed` makes its password.
   const testLogin = useQuery({ queryKey: ['test-login'], queryFn: () => authApi<{ password: string | null }>('/test-login'), enabled: !signup })
   const testPassword = testLogin.data?.password
 

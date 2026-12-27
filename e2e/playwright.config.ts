@@ -1,9 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
 // Browser tests of both apps against the running app:
-//   pnpm seed --pipeline
-//   pnpm dev            (keep it running)
-//   pnpm test:e2e       (in a second terminal)
+//   npm run seed -- --pipeline
+//   npm run dev            (keep it running)
+//   npm run test:e2e       (in a second terminal)
 export default defineConfig({
   testDir: ".",
   timeout: 90_000,

@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@aura/shared": "workspace:*"
+    "@aura/shared": "*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

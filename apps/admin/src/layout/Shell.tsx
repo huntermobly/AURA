@@ -82,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-bottom">
-          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Local server running" : "Local server stopped. Start it with “pnpm dev”."}
+          <span className={online ? "live-dot" : "live-dot off"} /> {online ? "Local server running" : "Local server stopped. Start it with “npm run dev”."}
         </div>
       </aside>
       <main className="main">

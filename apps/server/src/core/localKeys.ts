@@ -25,7 +25,7 @@ function loadOrCreate(): LocalKeys {
   if (!existsSync(file)) {
     mkdirSync(config.dataDir, { recursive: true });
     // Write the whole file first, then link it into place: if the server and
-    // `pnpm seed` start together, one of them wins and both read the same keys.
+    // `npm run seed` start together, one of them wins and both read the same keys.
     const draft = `${file}.${process.pid}`;
     writeFileSync(draft, JSON.stringify(generate(), null, 2), { mode: 0o600 });
     try {

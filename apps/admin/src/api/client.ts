@@ -18,7 +18,7 @@ export const authApi = <T>(path: string, options?: ApiOptions) => call<T>("/api/
 
 function send(url: string, init: RequestInit) {
   return fetch(url, init).catch(() => {
-    throw new ApiError("The local server isn’t answering. Start it with “pnpm dev”.", 0, "OFFLINE");
+    throw new ApiError("The local server isn’t answering. Start it with “npm run dev”.", 0, "OFFLINE");
   });
 }
 

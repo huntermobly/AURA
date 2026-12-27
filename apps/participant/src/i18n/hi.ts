@@ -156,7 +156,7 @@ export const hi: Record<string, string> = {
   "Event Day": "इवेंट डे",
   "Event details, rules and your registration status": "इवेंट की जानकारी, नियम और आपके रजिस्ट्रेशन की स्थिति",
   "Event has started": "इवेंट शुरू हो गया है",
-  "Event not found. Run pnpm seed first.": "इवेंट नहीं मिला। पहले pnpm seed चलाएँ।",
+  "Event not found. Run npm run seed first.": "इवेंट नहीं मिला। पहले npm run seed चलाएँ।",
   "Event page": "इवेंट पेज",
   "Every receipt is also sent to your team: Announcements → Messages.": "हर रसीद आपकी टीम को भी भेजी जाती है: घोषणाएँ → संदेश।",
   "Everyone": "सभी",

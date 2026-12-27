@@ -1,6 +1,6 @@
 // Load test: 300 students sign in and use the student app at the same time.
 //
-// Usage: `pnpm dev` in one terminal (after `pnpm seed`), then `pnpm load` in
+// Usage: `npm run dev` in one terminal (after `npm run seed`), then `npm run load` in
 // another. The students it makes are deleted at the end.
 import { LOCAL } from "@aura/shared/local";
 import { saveAccount, startSession } from "../apps/server/src/core/accounts.js";
@@ -11,7 +11,7 @@ import { hashEmail } from "../apps/server/src/core/crypto.js";
 const COUNT = 300;
 const event = (await db.collection("events").where("code", "==", process.argv[2] ?? LOCAL.eventCode).limit(1).get()).docs[0];
 if (!event) {
-  console.error("No event with that code. Run `pnpm seed` first.");
+  console.error("No event with that code. Run `npm run seed` first.");
   process.exit(1);
 }
 const emails = Array.from({ length: COUNT }, (_, i) => `load${i + 1}@load.test`);

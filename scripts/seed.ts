@@ -1,8 +1,8 @@
 // Fills the local database with realistic data.
 //
 // Usage (nothing else has to be running):
-//   pnpm seed            wipe the database, then seed
-//   pnpm seed --pipeline also run duplicate detection, eligibility and allotment
+//   npm run seed            wipe the database, then seed
+//   npm run seed -- --pipeline also run duplicate detection, eligibility and allotment
 
 import { detectDuplicates } from "../apps/server/src/admin/registrations/duplicates.js";
 import { runEligibility } from "../apps/server/src/admin/eligibility/engine.js";

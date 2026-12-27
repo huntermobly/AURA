@@ -37,10 +37,10 @@ Firebase, sign-in links, volunteer PINs, phone numbers and phone sign-in, digita
 
 | Check | What it covers |
 |---|---|
-| `pnpm test` | Encryption, passwords, message rules, name matching, menus, form rules, the test logins on the sign-in pages, the student app's sign-in token, and that every text has a Hindi version |
-| `pnpm test:db` | The whole API with the SQL database: sign-in, roles, and the rules of every feature above |
-| `pnpm test:e2e` | Both apps in a real browser: sign-in, every page, the menus of each role, and a volunteer checking someone in by name |
-| `pnpm load` | 300 students using the app at once |
+| `npm test` | Encryption, passwords, message rules, name matching, menus, form rules, the test logins on the sign-in pages, the student app's sign-in token, and that every text has a Hindi version |
+| `npm run test:db` | The whole API with the SQL database: sign-in, roles, and the rules of every feature above |
+| `npm run test:e2e` | Both apps in a real browser: sign-in, every page, the menus of each role, and a volunteer checking someone in by name |
+| `npm run load` | 300 students using the app at once |
 
 GitHub runs all of them except the browser and load tests on every push.
 

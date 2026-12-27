@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS uniqueKeys (id TEXT PRIMARY KEY, uid TEXT, createdAt 
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, uid TEXT, createdAt TIMESTAMP, expiresAt TIMESTAMP);
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions (uid);
 
--- The password `pnpm seed` made for the demo accounts. The sign-in pages show it. Empty without demo data.
+-- The password `npm run seed` made for the demo accounts. The sign-in pages show it. Empty without demo data.
 CREATE TABLE IF NOT EXISTS testLogins (id TEXT PRIMARY KEY, password TEXT);
 
 -- Left over from older versions, which also had sign-in links and volunteer PINs.

@@ -10,7 +10,7 @@
     "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
-    "@aura/shared": "workspace:*",
+    "@aura/shared": "*",
     "cors": "^2.8.6",
     "csv-parse": "^7.0.3",
     "express": "^5.3.0",

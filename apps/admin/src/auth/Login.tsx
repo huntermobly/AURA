@@ -22,7 +22,7 @@ export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  // Only the demo data has test accounts; `pnpm seed` makes their password.
+  // Only the demo data has test accounts; `npm run seed` makes their password.
   const testLogin = useQuery({
     queryKey: ["test-login"],
     queryFn: () => authApi<{ password: string | null }>("/test-login"),

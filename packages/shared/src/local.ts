@@ -8,11 +8,11 @@ export const LOCAL = {
   apiUrl: "http://localhost:3000",
   adminUrl: "http://localhost:5173",
   participantUrl: "http://localhost:5174",
-  /** The event the student app opens. `pnpm seed` creates it. */
+  /** The event the student app opens. `npm run seed` creates it. */
   eventCode: "HACK26",
 } as const;
 
-/** The made-up accounts that `pnpm seed` creates. Both sign-in pages show them, with the password it made for them. */
+/** The made-up accounts that `npm run seed` creates. Both sign-in pages show them, with the password it made for them. */
 export const DEMO_LOGINS = {
   student: "participant@aura.test",
   staff: [

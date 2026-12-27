@@ -39,7 +39,7 @@ function stop() {
 
 for (const name of Object.keys(PARTS)) {
   // Each part gets its own process group, so Ctrl+C reaches only this script.
-  const child = spawn("pnpm", ["--filter", PACKAGE[name], "dev"], { stdio: ["ignore", "pipe", "pipe"], detached: !windows, shell: windows });
+  const child = spawn("npm", ["run", "dev", "--silent", "--workspace", PACKAGE[name]], { stdio: ["ignore", "pipe", "pipe"], detached: !windows, shell: windows });
   running.set(name, child);
   print(name, child.stdout);
   print(name, child.stderr);

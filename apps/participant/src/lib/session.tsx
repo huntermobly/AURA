@@ -87,7 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => enter((await authApi<{ token: string }>('/password', { body: { app: 'participant', email, password } })).token), [enter])
   const signUp = useCallback(
     async (email: string, password: string) => {
-      if (!eventQ.data) throw new Error(tr("Event not found. Run pnpm seed first."))
+      if (!eventQ.data) throw new Error(tr("Event not found. Run npm run seed first."))
       await enter((await authApi<{ token: string }>('/register', { body: { email, password, eventId: eventQ.data.id } })).token)
     },
     [enter, eventQ.data],

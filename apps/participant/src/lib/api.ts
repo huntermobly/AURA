@@ -43,7 +43,7 @@ export class ApiError extends Error {
   }
 }
 
-export const OFFLINE_MESSAGE = 'The local server isn’t answering. Check that pnpm dev is running.'
+export const OFFLINE_MESSAGE = 'The local server isn’t answering. Check that npm run dev is running.'
 
 interface Options {
   method?: string

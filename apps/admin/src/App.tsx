@@ -55,7 +55,7 @@ function Routed() {
   const { user, role, loading, offline } = useSession();
   useTheme();
 
-  if (loading) return <div className="boot">{offline ? "The local server isn’t answering. Start it with “pnpm dev”; this page then continues by itself." : "Loading AURA…"}</div>;
+  if (loading) return <div className="boot">{offline ? "The local server isn’t answering. Start it with “npm run dev”; this page then continues by itself." : "Loading AURA…"}</div>;
   if (!user) return <Login />;
   if (!role) return <NoRole />;
 

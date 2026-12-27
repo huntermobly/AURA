@@ -28,7 +28,7 @@ apps/participant    Student app (Vite + React + TypeScript), port 5174
 apps/server         API server (Express) with the SQL database, port 3000
 packages/shared     Types, form rules and settings used by all three
 packages/ui         Shared React components
-scripts/            Demo data, load test and the `pnpm dev` starter
+scripts/            Demo data, load test and the `npm run dev` starter
 e2e/                Browser tests (Playwright)
 docs/               STATUS.md (what works), API.md, PARTICIPANT-API.md, DATA.md (tables)
 ```
@@ -37,10 +37,10 @@ The database is SQLite, which is built into Node.js, so there is nothing else to
 
 ## First-time setup
 
-1. Install **Node.js 22.13 or newer** and **pnpm**. `corepack enable` turns on the pnpm that comes with Node.js; `npm i -g pnpm` works too.
-2. Clone the repo and run `pnpm install`. After this step AURA needs no internet. Only the optional browser tests download a browser once.
-3. Run `pnpm seed --pipeline` to load the demo data: 200 made-up students, 50 teams and 10 rooms.
-4. Run `pnpm dev`.
+1. Install **Node.js 22.13 or newer**. It comes with **npm**, which installs everything else.
+2. Clone the repo and run `npm install`. After this step AURA needs no internet. Only the optional browser tests download a browser once.
+3. Run `npm run seed -- --pipeline` to load the demo data: 200 made-up students, 50 teams and 10 rooms.
+4. Run `npm run dev`.
 
 | What | Address |
 |---|---|
@@ -57,14 +57,14 @@ The two apps are only the screens. When someone signs in, registers or joins a t
 - Only the two apps use it. http://localhost:3000 has no page of its own, so opening it shows an error, and that is normal.
 - To check that it is running, open http://localhost:3000/api/public/health. It shows `{"status":"ok","database":"ok"}`.
 - It needs no internet and no API keys. "API" only means how the apps talk to the server.
-- `pnpm dev` starts it together with both apps.
+- `npm run dev` starts it together with both apps.
 - Its code is in `apps/server`, written in TypeScript with Express. Its routes are listed in [docs/API.md](docs/API.md) and [docs/PARTICIPANT-API.md](docs/PARTICIPANT-API.md).
 
 ### Signing in
 
 Everyone signs in with an email address and a password. Staff use the admin app, http://localhost:5173, and students the student app, http://localhost:5174.
 
-These test accounts exist only in the demo data on your computer. They share one password: `pnpm seed` makes a new one every time and prints it, and both sign-in pages show it.
+These test accounts exist only in the demo data on your computer. They share one password: `npm run seed` makes a new one every time and prints it, and both sign-in pages show it.
 
 | Who | App | Email |
 |---|---|---|
@@ -77,7 +77,7 @@ These test accounts exist only in the demo data on your computer. They share one
 
 - A new student chooses **Create an account** in the student app.
 - Organizers add staff, with a first password, on the Staff page.
-- AURA sends no email. If someone forgets their password, an organizer sets a new one: on the Staff page, or by opening the student on the Participants page. An organizer's own password is set by the super admin, and the super admin's with `pnpm superadmin <email> <password>`.
+- AURA sends no email. If someone forgets their password, an organizer sets a new one: on the Staff page, or by opening the student on the Participants page. An organizer's own password is set by the super admin, and the super admin's with `npm run superadmin -- <email> <password>`.
 
 ### Where data is kept
 
@@ -89,21 +89,21 @@ Everything is in `apps/server/data/`, which Git ignores:
 | `uploads/` | Photos, decks, videos and other uploaded files |
 | `keys.json` | This computer's own encryption keys, made on first start |
 
-To start again from nothing, stop `pnpm dev` and delete the whole folder. The keys can only read the database they were made with, so never delete just one of them.
+To start again from nothing, stop `npm run dev` and delete the whole folder. The keys can only read the database they were made with, so never delete just one of them.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Server and both apps |
-| `pnpm seed [--pipeline]` | Empty the database and load demo data (`--pipeline` also finds duplicates, checks eligibility and assigns rooms) |
-| `pnpm superadmin <email> <password>` | Make an account the super admin and set its password |
-| `pnpm test` | Unit tests |
-| `pnpm test:db` | Tests of the whole API, each with its own database in memory |
-| `pnpm test:e2e` | Browser tests of both apps (needs `pnpm seed --pipeline` and `pnpm dev` first; one-time `npx playwright install chromium`) |
-| `pnpm load [event code]` | 300 students using the running app at once (start `pnpm dev` first; the test students are deleted at the end) |
-| `pnpm typecheck` / `pnpm lint` / `pnpm format` | TypeScript, ESLint and Prettier |
-| `pnpm build` | Production build of both apps |
+| `npm run dev` | Server and both apps |
+| `npm run seed [-- --pipeline]` | Empty the database and load demo data (`--pipeline` also finds duplicates, checks eligibility and assigns rooms) |
+| `npm run superadmin -- <email> <password>` | Make an account the super admin and set its password |
+| `npm test` | Unit tests |
+| `npm run test:db` | Tests of the whole API, each with its own database in memory |
+| `npm run test:e2e` | Browser tests of both apps (needs `npm run seed -- --pipeline` and `npm run dev` first; one-time `npx playwright install chromium`) |
+| `npm run load -- [event code]` | 300 students using the running app at once (start `npm run dev` first; the test students are deleted at the end) |
+| `npm run typecheck` / `npm run lint` / `npm run format` | TypeScript, ESLint and Prettier |
+| `npm run build` | Production build of both apps |
 
 GitHub runs the lint, type, unit, database and build checks on every push.
 

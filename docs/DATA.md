@@ -21,7 +21,7 @@ sqlite3 -readonly apps/server/data/aura.db "SELECT id, name, status FROM partici
 | `users` | generated | Staff and students. Emails are encrypted (`emailEnc`), with a keyed hash (`emailHash`) to look them up. `passwordHash` is salted scrypt, and empty for an imported student who hasn't made a password yet. `mentorTracks` is for mentors. |
 | `uniqueKeys` | `email_<hash>` | One account per email. Written in the same transaction as the user. |
 | `sessions` | SHA-256 of the token | Signed-in browsers, 30 days. The token itself is never stored. |
-| `testLogins` | `demo` | The password `pnpm seed` made for the demo accounts, which the sign-in pages show. Empty without demo data. |
+| `testLogins` | `demo` | The password `npm run seed` made for the demo accounts, which the sign-in pages show. Empty without demo data. |
 | `outbox` | `<dedupeKey>_<uid>` | Messages: `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`, and `text` once sent. The fixed ID means nobody gets the same message twice. |
 | `templates` | template name | Message texts with `{{var}}` placeholders. Defaults: `core/templates.ts`. |
 | `certificates` | 12-character code | Checked at `/api/public/certificates/:id`. |
@@ -65,5 +65,5 @@ Their key is `(event_id, id)`. Deleting an event deletes all its rows.
 - **Dates** are milliseconds in the database, `Timestamp` in the server code and ISO strings in the API.
 - **Lists and nested values** are JSON columns. A list of people inside a row (`memberUids`) is changed only together with the person's own row, in one transaction.
 - **Transactions** read first and write after, and run one at a time.
-- **A new column** goes into `schema.sql` and `schemas.ts`. A database made earlier doesn't get it: run `pnpm seed` on a new `apps/server/data/` folder, or add it with `ALTER TABLE`.
+- **A new column** goes into `schema.sql` and `schemas.ts`. A database made earlier doesn't get it: run `npm run seed` on a new `apps/server/data/` folder, or add it with `ALTER TABLE`.
 - **Fixed IDs** wherever a second row would be a mistake: messages, meals, scores, mentor slots, duplicate pairs.

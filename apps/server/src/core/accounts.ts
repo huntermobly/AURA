@@ -99,7 +99,7 @@ export async function removeExpired(now = Timestamp.now()) {
   await batch.commit();
 }
 
-// The demo accounts share one password. `pnpm seed` makes a new one every time and
+// The demo accounts share one password. `npm run seed` makes a new one every time and
 // the sign-in pages show it, so this is the only password stored as it is.
 const testLogin = () => db.collection("testLogins").doc("demo");
 
