@@ -1,0 +1,51 @@
+# What works today
+
+This page replaces the earlier checklists, which disagreed with each other. Those are kept in [archive/](archive/), and the original plan and task lists in [../collabs/](../collabs/). They describe features that no longer exist.
+
+## Student app
+
+- Sign-in with a one-time link shown on screen, or with a password
+- Registration with a photo, eligibility result, and a request to check it again
+- Teams: create, join by code, invite, leave, withdraw, replacements and the waitlist
+- Teammate suggestions and connections
+- Travel plans and travel circles with chat, arrival slots, room and seat
+- Schedule, announcements, problem statements and messages
+- Mentor booking, progress updates, help requests, meals and the venue map
+- Submissions with versions and receipts
+- Results, scores, certificates, rewards, complaints and ratings
+- English and Hindi, light and dark, and the last loaded pages without a connection to the server
+
+## Admin app
+
+- Sign-in with a password, a one-time link, or an event code and PIN for volunteers
+- Events, staff, the student app's Event page and the venue map
+- Registrations, CSV import, duplicates, eligibility, teams, replacements and the waitlist
+- Slots, rooms and automatic room assignment
+- Check-in by name, with undo, and the meal counter
+- Schedule, problem statements, announcements, messages and their texts
+- Mentors, volunteer tasks and help requests
+- Judging in several rounds, scores, leaderboard and publishing the results
+- Submissions, certificates, rewards, complaints and ratings
+- Dashboard, analytics, CSV and PDF exports, and the audit log
+
+## Removed on purpose
+
+Firebase, phone numbers and phone sign-in, digital IDs, QR codes and the scanner, WhatsApp, email sending, AI features, cloud storage, hosting and push notifications.
+
+## How it is tested
+
+| Check | What it covers |
+|---|---|
+| `pnpm test` | Encryption, passwords, message rules, name matching, menus, form rules, the student app's sign-in token, and that every text has a Hindi version |
+| `pnpm test:db` | The whole API with the SQL database: sign-in, roles, and the rules of every feature above |
+| `pnpm test:e2e` | Both apps in a real browser: sign-in, every page, the menus of each role, and a volunteer checking someone in by name |
+| `pnpm load` | 300 students using the app at once |
+
+GitHub runs all of them except the browser and load tests on every push.
+
+## Known limits
+
+- It runs on one computer, and only that computer can open it. Other people can't connect from their own devices.
+- The sign-in link appears on the page, so anyone at this computer can open an account that has no password.
+- Messages appear inside the apps only. Nothing is sent by email or to a phone.
+- The Hindi texts were not checked by a native speaker.

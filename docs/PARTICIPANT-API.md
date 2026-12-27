@@ -1,34 +1,30 @@
-# Participant API (`/api/p`) — request and response examples
+# Student app API (`/api/p`): request and response examples
 
-For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
-(the Vite app proxies `/api`). Dates are ISO strings. Errors look like
-`{ "error": "CONFLICT", "message": "Slot is full" }` (see `docs/API.md`).
+Base URL: `http://localhost:3000/api/p` (the student app passes `/api` on to it).
+Dates are ISO strings. Errors look like
+`{ "error": "CONFLICT", "message": "Slot is full" }` (see [API.md](API.md)).
 
-**Auth.** Everything except the *Public* section needs
-`Authorization: Bearer <Firebase ID token>` for an account with the claim
-`{ role: "participant", eventId }`. The event always comes from the claim.
+**Signing in.** Everything except the public route needs
+`Authorization: Bearer <token>` for a student account. How to get the token is in
+[API.md](API.md#signing-in). The event always comes from the account.
 
 ---
 
 ## Public
 
-| Route | Request | Response |
-|---|---|---|
-| `GET /public/event?code=HACK26` | — | `{ "id": "evt1", "name": "HACKOS Demo Hackathon 2026", "code": "HACK26", "mode": "offline", "startAt": "…", "endAt": "…", "tracks": ["AI", "FinTech"] }` |
-| `POST /auth/otp/request` (10 per 15 min) | `{ "phone": "9820000000", "eventId": "evt1" }` | `202 { "code": "123456" }` — the app shows the code on screen; nothing is sent. |
-| `POST /auth/otp/verify` | `{ "phone": "9820000000", "eventId": "evt1", "code": "123456" }` | `{ "token": "<custom token>", "uid": "p001" }` → `signInWithCustomToken(auth, token)`. 5 attempts, 5-minute expiry. |
-| `POST /auth/email/claim` (header: email-link session's ID token) | `{ "eventId": "evt1" }` | `{ "token": "<custom token>", "uid": "p001", "existing": true }`. Sign in with the token: it's the participant account for that email (or this new account, now a participant). |
-| `POST /enroll` | `{ "eventId": "evt1", "token": "<from the enrollment link>", "devicePubKey": "<base64url, 65 bytes>" }` | `{ "credential": { "payload": {…}, "sig": "…" }, "backupCode": "GE9WRVN2", "organizerPubKey": "…", "uid": "p001", "profile": { "name": "…", "college": "…", "teamId": "…" } }` |
+| Route | Response |
+|---|---|
+| `GET /public/event?code=HACK26` | `{ "id": "evt1", "name": "AURA Demo Hackathon 2026", "code": "HACK26", "mode": "offline", "startAt": "…", "endAt": "…", "tracks": ["AI", "FinTech"], "venue": "…" }` |
 
 ## Profile and registration
 
 | Route | Request | Response |
 |---|---|---|
-| `GET /me` | — | `{ "uid": "p001", "profile": { "name": "…", "college": "…", "skills": […], "photoUrl": "…" }, "registration": { "status": "eligible", "eligibility": {…}, "teamId": "…", … } }` |
+| `GET /me` | — | `{ "uid": "p001", "profile": { "name": "…", "college": "…", "skills": […], "email": "…", "hasPassword": false }, "registration": { "status": "eligible", "eligibility": {…}, "teamId": "…", … } }` |
 | `GET /status` | — | `{ "status": "room_assigned", "eligibility": { "result": "eligible", "reason": "All checks passed" }, "teamId": "team01", "slotId": "slot1", "roomId": "r1", "seat": "A101-3", "checkedInAt": null }` |
-| `GET /event` | — | `{ "id", "name", "code", "mode", "startAt", "endAt", "teamMin", "teamMax", "tracks", "rounds", "deadlines": { "teamLock", "submission" }, "teamsLocked", "submissionsLocked", "leaderboardVisible", "resultsPublishedAt", "meals": [{ "id", "name", "startAt", "endAt" }], "eligibilityRules", "content": { "venue", "tagline", "rulesUrl", "helpPhone", "rules", "prizes", "alumni", "map": { "imageUrl", "markers": [{ "layer", "label", "x", "y" }] } } }` (content is edited in the admin app) |
+| `GET /event` | — | `{ "id", "name", "code", "mode", "startAt", "endAt", "teamMin", "teamMax", "tracks", "rounds", "deadlines": { "teamLock", "submission" }, "problemsReleaseAt", "teamsLocked", "submissionsLocked", "leaderboardVisible", "resultsPublishedAt", "meals": [{ "id", "name", "startAt", "endAt" }], "eligibilityRules", "content": { "venue", "tagline", "rulesUrl", "rules", "prizes", "alumni", "map": { "imageUrl", "markers": [{ "layer", "label", "x", "y" }] } } }` (content is edited in the admin app) |
 | `PUT /registration` | `{ "name": "Asha Rao", "email": "asha@x.in", "college": "SAKEC", "year": 2, "city": "Mumbai", "skills": ["react"], "track": "AI", "githubUsername": "asharao", "photoUrl": "http://localhost:3000/uploads/…" }` | `201 { "registered": true }` — runs eligibility and duplicate checks, queues a confirmation message. |
-| `PUT /profile` (any subset) | `{ "city": "Pune", "skills": ["react", "ml"], "notifications": { "announcements_App": false } }` | `{ "saved": true }`. Notification keys are `<category>_App` for categories `team`, `schedule`, `announcements`, `results`; a missing key means on. The outbox skips muted messages (status `skipped`); receipts, ID links and emergencies always go. |
+| `PUT /profile` (any subset) | `{ "city": "Pune", "skills": ["react", "ml"], "notifications": { "announcements_App": false } }` | `{ "saved": true }`. Notification keys are `<category>_App` for categories `team`, `schedule`, `announcements`, `results`; a missing key means on. The outbox skips muted messages (status `skipped`); receipts and emergencies always go. |
 | `POST /registration/recheck` | `{ "reason": "My college is a partner college" }` | `201 { "id": "<ticket id>" }` |
 | `POST /uploads/:folder?name=<file name>` (`photos`, `submissions`, `videos`, `complaint-evidence`) | the file itself as the request body, `Content-Type: application/octet-stream` | `201 { "url": "http://localhost:3000/uploads/…" }`. Types and sizes: `UPLOAD_RULES` in `packages/shared/src/local.ts`. 400 for a wrong or renamed file, 413 when it is too big. |
 
@@ -36,8 +32,7 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 
 | Route | Request | Response |
 |---|---|---|
-| `GET /team` | — | `{ "team": { "id", "name", "inviteCode", "status", "track", "leaderUid", "members": [{ "uid", "name", "college", "skills", "photoUrl", "isLeader", "isMe" }] } \| null, "requests": [], "invitations": [], "openToReplacement": { "on", "skills", "availability" } \| null }` |
-| `GET /teams/mine` | — | the team document, or `null` |
+| `GET /team` | — | `{ "team": { "id", "name", "inviteCode", "status", "track", "leaderUid", "members": [{ "uid", "name", "college", "skills", "photoUrl", "isLeader", "isMe" }] } \| null, "requests": [], "invitations": [{ "id", "teamId", "teamName" }], "openToReplacement": { "on", "skills", "availability" } \| null }` |
 | `POST /teams` | `{ "name": "Ctrl Alt Elite", "track": "AI" }` | `201 { "id", "name", "inviteCode": "K3J9ZQ2A", … }` |
 | `POST /teams/join` | `{ "inviteCode": "K3J9ZQ2A" }` | `{ "teamId": "team01" }` (respects size limit and lock) |
 | `POST /teams/leave` | `{}` | `204` |
@@ -46,34 +41,27 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `POST /team-requests` | `{ "type": "join" \| "leave" \| "replace", "teamId": "team01", "reason": "…" }` | `201 { "id" }` |
 | `POST /teams/:teamId/invitations` (leader) | `{ "toUid": "p042" }` | `201 { "id" }` — the person gets a message |
 | `POST /invitations/:id/accept` · `/decline` | `{}` | `{ "ok": true }` — accepting joins the team (size and lock rules apply) |
-| `GET /matching` | — | `{ "suggestions": [{ "uid", "name", "skills", "score" }] }` |
+| `GET /matching` | — | `{ "suggestions": [{ "uid", "name", "college", "city", "track", "skills", "missing", "sameTrack", "score" }] }` — people without a team, best fit first |
 | `PUT /replacement/open` | `{ "on": true, "skills": ["ml"], "availability": "Full event" }` | the same object |
 | `GET /offers` | — | `{ "replacements": [{ "id", "status": "invited", "teamId", "teamName", "track", "expiresAt" }], "waitlist": { "position", "status": "offered", "offerExpiresAt" } \| null }` |
 | `POST /replacements/:id/accept` · `/decline` | `{}` | `{ "accepted": true }` · `{ "declined": true }` |
-| `POST /waitlist/respond` | `{ "accept": true }` | `{ "ok": true }` |
+| `POST /waitlist/respond` | `{ "accept": true }` | `{ "ok": true }` — accepting also puts them in a team with a free seat |
 
 ## JourneyLink
 
 | Route | Request | Response |
 |---|---|---|
 | `GET /slots` | — | `[{ "id": "slot1", "startAt", "endAt", "capacity": 40, "booked": 35 }]` |
-| `POST /slots/:slotId/book` (also to change slot) | `{}` | `{ "slotId", "room": { "roomId", "seat" } \| null }` — 409 if full |
+| `POST /slots/:slotId/book` (also to change slot) | `{}` | `{ "slotId", "room": { "roomId", "seat" } \| null }` — 409 if full or over |
 | `GET /room` | — | `{ "id", "name": "A101", "floor": "1", "track", "mentorDesk", "seat": "A101-3" }` or `null` |
 | `GET /travel` | — | the saved plan or `null` |
 | `PUT /travel` | `{ "city": "Thane", "route": "Thane → venue", "mode": "train", "departAt": "…", "arriveAt": "…", "carpool": false }` | `{ "circleId": "mumbai_train_123" \| null }` — matching groups nearby cities, same mode, arrivals within 4 h |
-| `GET /circles` (with names) · `GET /circles/mine` | — | `[{ "id", "route", "city", "mode", "members", "memberDetails": [{ "uid", "name" }], "meetupPoint", "carpool" }]` |
-| `POST /circles/rematch` | `{}` | `{ "groups": 4 }` |
+| `GET /circles` (with names) | — | `[{ "id", "route", "city", "mode", "members", "memberDetails": [{ "uid", "name" }], "meetupPoint", "carpool" }]` |
+| `POST /circles/rematch` | `{}` | `{ "groups": 4 }` — also brings back someone who had left |
 | `GET /circles/:id/messages` | — | `[{ "id", "uid", "name", "text", "createdAt", "mine" }]` (oldest first) |
 | `POST /circles/:id/messages` | `{ "text": "Meet at platform 2?" }` | `201 { "id" }` |
 | `PATCH /circles/:id` | `{ "meetupPoint": "Thane station, platform 2" }` | `{ "meetupPoint" }` |
-| `POST /circles/:id/leave` | `{}` | `204` |
-
-## Digital ID
-
-| Route | Request | Response |
-|---|---|---|
-| `POST /id/enroll` (signed in) | `{ "devicePubKey": "<base64url>" }` | `{ "credential", "backupCode", "organizerPubKey" }` |
-| `POST /id/reissue` | `{ "reason": "Changed phone" }` | `{ "reissued": true }` — a new link is sent; the old phone stops working |
+| `POST /circles/:id/leave` | `{}` | `204` — matching then skips them until they save a new plan or rematch |
 
 ## Event content
 
@@ -82,9 +70,8 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `GET /schedule` | — | `[{ "id", "title", "startAt", "endAt", "location", "audience" }]` (only items for me) |
 | `GET /problems` | — | released problems for my track: `[{ "id", "track", "title", "body", "releaseAt" }]` |
 | `GET /feed` | — | `[{ "id", "title", "body", "emergency", "createdAt", "seen" }]` (announcements for me) |
-| `GET /announcements` | — | all announcements |
 | `POST /announcements/:id/seen` | `{}` | `204` |
-| `GET /messages` | — | `[{ "id", "text", "sentAt" }]` — my own messages (reminders, receipts, ID links), newest first |
+| `GET /messages` | — | `[{ "id", "text", "sentAt" }]` — my own messages (reminders, receipts), newest first |
 
 ## Mentors and event day
 
@@ -97,7 +84,6 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `GET /progress` · `POST /progress` | `{ "text": "Login works" }` | list · `201 { "id" }` |
 | `GET /tickets` · `POST /tickets` | `{ "text": "Wi-Fi down in B102", "roomId": "r3" }` | my tickets · `201 { "id" }` |
 | `GET /meals` | — | `[{ "id", "name", "startAt", "endAt", "claimedAt", "counter" }]` (my claim per meal) |
-| `GET /food-pass` | — | `{ "token": "<signed>", "expiresInSeconds": 900 }` — show `token` as a QR |
 
 ## Submission and results
 
@@ -118,5 +104,5 @@ For the student app (plan M21). Base URL in dev: `http://localhost:3000/api/p`
 | `POST /complaints/:id/reply` · `/resolve` | `{ "note": "Still waiting" }` · `{}` | `{ "ok": true }` |
 | `GET /rating` · `POST /ratings` | `{ "scores": { "organization": 5, "mentors": 4, "judging": 4, "comms": 5, "infra": 3, "rewards": 4 }, "text": "Great" }` | `{ "canRate", "rating" }` · `201` (checked-in people, after the event, once) |
 | `GET /connections` | — | `[{ "id", "status", "incoming", "other": { "uid", "name" } }]` |
-| `POST /connections` · `/connections/:id/respond` | `{ "toUid": "p042" }` · `{ "accept": true }` | `201 { "id" }` · `{ "status" }` |
+| `POST /connections` · `/connections/:id/respond` | `{ "toUid": "p042" }` · `{ "accept": true }` | `201 { "id", "status" }` (asking someone who already asked you accepts their request) · `{ "status" }` |
 | `GET /community` · `PUT /community/opt-in` | — · `{ "enabled": true }` | directory · `{ "enabled" }` |

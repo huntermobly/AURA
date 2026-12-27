@@ -1,50 +1,46 @@
-# HACKOS API (admin side, Phase 1)
+# AURA API
 
-Base URL in dev: `http://localhost:3000` (the Vite apps proxy `/api` to it).
+Base URL: `http://localhost:3000` (the two Vite apps pass `/api` on to it).
 Request and response bodies are JSON. Dates go both ways as ISO strings. Request
-schemas live in `packages/shared/src/api.ts` — use them for form validation so the
-client and server agree.
+schemas live in `packages/shared/src/api.ts`: use them for form validation, so the
+app and the server agree.
 
-## Participant API (M1–M21)
+The routes of the student app are in [PARTICIPANT-API.md](PARTICIPANT-API.md). The
+tables behind all of them are in [DATA.md](DATA.md).
 
-Full request/response examples for every route: [PARTICIPANT-API.md](PARTICIPANT-API.md).
+## Signing in
 
-Public endpoints:
+`app` is `"admin"` or `"participant"`: staff can't sign in to the student app, and
+students can't sign in to the admin app.
 
-| Method | Route | Body |
-|---|---|---|
-| POST | `/api/p/auth/otp/request` | `{ phone, eventId }` → `{ code }` |
-| POST | `/api/p/auth/otp/verify` | `{ phone, eventId, code }` → Firebase custom token |
-| POST | `/api/p/enroll` | `{ eventId, token, devicePubKey }` |
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/api/auth/password` | `{ app, email, password }` | `{ token }` |
+| POST | `/api/auth/link` | `{ app, email, eventId? }` | `{ link }`: a one-time link for the page to show. Nothing is emailed. It works for 15 minutes. |
+| POST | `/api/auth/link/open` | `{ token }` (from the link) | `{ token, existing }`. For a student without an account, this makes one. |
+| POST | `/api/admin/auth/volunteer-login` | `{ eventCode, pin }` | `{ token }` |
+| GET | `/api/auth/me` | | `{ uid, name, email, role, eventId }` |
+| POST | `/api/auth/logout` | | `204` |
 
-All remaining routes require a participant Firebase ID token. The event is taken
-from its custom claim; clients cannot select another event.
+Send the token with every other request:
 
-| Area | Routes |
+```
+Authorization: Bearer <token>
+```
+
+It works for 30 days. The role and event are read from the database on every
+request, so a change of role, or turning an account off, applies at once. The super
+admin has `eventId: "*"` and can do everything. Routes under `/events/:eventId`
+reject accounts from other events.
+
+| Error | When |
 |---|---|
-| Profile/status | `GET /me`, `GET /status`, `PUT /registration`, `POST /uploads/:folder` |
-| Teams | `POST /teams`, `POST /teams/join`, `POST /teams/leave`, `POST /teams/withdraw`, `GET /teams/mine`, `POST /team-requests`, `GET /matching` |
-| Matching/community | `POST /connections`, `POST /connections/:id/respond`, `GET /community`, `PUT /community/opt-in` |
-| Replacement | `PUT /replacement/open`, `POST /replacements/:id/accept|decline`, `POST /waitlist/respond` |
-| JourneyLink | `PUT /travel`, `GET /circles/mine`, `POST /circles/:id/messages`, `POST /slots/:slotId/book` |
-| Digital ID | `POST /id/reissue` (initial enrollment uses the public route) |
-| Event content | `GET /schedule`, `GET /problems`, `GET /announcements`, `POST /announcements/:id/seen`, `GET /messages` |
-| Mentors | `GET /mentor-slots`, `POST|DELETE /mentor-slots/:id/book` |
-| Event day | `POST /progress`, `POST /tickets`, `GET /food-pass` |
-| Submission/results | `POST /submissions`, `GET /results`, `GET /certificates` |
-| After event | `POST /rewards/:id/confirm`, `POST /complaints`, `POST /ratings` |
-
-## Auth
-
-Every `/api/admin/*` route except the volunteer login needs a Firebase ID token:
-
-```
-Authorization: Bearer <await auth.currentUser.getIdToken()>
-```
-
-The role comes from custom claims `{ role, eventId }` (read them in the app with
-`getIdTokenResult()`). The super admin has `eventId: "*"` and can do everything.
-Routes under `/events/:eventId` reject accounts from other events.
+| 401 `BAD_LOGIN` | Wrong email, password, event code or PIN |
+| 401 `BAD_LINK` | The link was used already, or has expired |
+| 403 `STAFF_ACCOUNT`, `STUDENT_ACCOUNT` | Wrong app for this account |
+| 403 `DISABLED` | An organizer turned the account off |
+| 404 `NO_ACCOUNT` | No staff account has this email |
+| 409 `USE_PASSWORD` | The account has a password, so it can't use a link |
 
 ## Errors
 
@@ -55,11 +51,11 @@ Routes under `/events/:eventId` reject accounts from other events.
 | Status | `error` | When |
 |---|---|---|
 | 400 | `VALIDATION`, `BAD_REQUEST`, `BAD_JSON` | Bad input (`details` has per-field messages for `VALIDATION`) |
-| 401 | `UNAUTHENTICATED`, `BAD_LOGIN` | Missing/expired token, wrong event code or PIN |
+| 401 | `UNAUTHENTICATED`, `BAD_LOGIN`, `BAD_LINK` | Not signed in, or a wrong password, PIN or link |
 | 403 | `FORBIDDEN` | Wrong role or wrong event |
 | 404 | `NOT_FOUND` | |
 | 409 | `CONFLICT` | State doesn't allow it (team locked, room full, already merged, …) |
-| 429 | `RATE_LIMITED` | Login/PIN: 10 attempts per 15 minutes per IP |
+| 429 | `RATE_LIMITED` | Sign-in: 10 attempts per 15 minutes |
 
 ## Pagination
 
@@ -81,9 +77,8 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/public/health` | `{ status, firestore }` |
+| GET | `/api/public/health` | `{ status, database }` |
 | GET | `/uploads/…` | Uploaded files. The names can't be guessed. |
-| POST | `/api/admin/auth/volunteer-login` | `{ eventCode, pin }` → `{ token, eventId, name, deviceId }`. Sign in with `signInWithCustomToken(auth, token)`. Keep `deviceId` on the device. |
 
 ### Staff (D5) — `/api/admin/staff`
 
@@ -91,8 +86,8 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 |---|---|---|---|
 | POST | `/` | O | `{ email, name, role, eventId? }`. Organizers create volunteer/mentor/judge in their own event; only SA creates organizers. |
 | GET | `/` | O | `{ items: [{ uid, name, email, role, eventId, disabled, hasPin }] }` |
-| PATCH | `/:uid/role` | O | `{ role, reason }`. Takes effect at the person's next sign-in. |
-| POST | `/:uid/disable` | O | `{ disabled, reason }` |
+| PATCH | `/:uid/role` | O | `{ role, reason }`. Applies at once. |
+| POST | `/:uid/disable` | O | `{ disabled, reason }`. Signs the person out everywhere. |
 | POST | `/:uid/pin` | O | Volunteers only. Returns `{ pin }` once; show it, it can't be read again (issue a new one instead). |
 
 ### Events (D6) — `/api/admin/events`
@@ -110,17 +105,17 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| PUT | `content` | O | Replaces the event's `content`: `{ venue, tagline, rulesUrl, helpPhone, rules[], prizes[{ place, prize, tone }], alumni[{ name, year, now }], map: { imageUrl, markers[{ layer: rooms\|food\|wash\|mentor\|gate, label, x, y }] } }`. `x`/`y` are percentages of the map image. The map image and the rules PDF must be uploaded through `uploads/venue`. Shown in the student app; edited on Overview → Participant page. |
+| PUT | `content` | O | Replaces the event's `content`: `{ venue, tagline, rulesUrl, rules[], prizes[{ place, prize, tone }], alumni[{ name, year, now }], map: { imageUrl, markers[{ layer: rooms\|food\|wash\|mentor\|gate, label, x, y }] } }`. `x`/`y` are percentages of the map image. The map image and the rules PDF must be uploaded through `uploads/venue`. Shown in the student app; edited on Overview → Participant page. |
 
 **Registrations and duplicates (D8)**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `participants` | O, V | Filters: `status`, `college`, `track`, `teamId`. |
-| GET | `participants/:uid` | O, V | Adds `profile` (email/phone **masked for volunteers**) and `audit` (organizers only). |
-| POST | `registrations/import` | O | `{ csv }`. Columns: `name,email,phone,college,year,city,skills,githubUsername,track,teamName` (skills split by `;` or `\|`). Returns `{ created, teamsCreated, errors: [{ row, message }], duplicatesFound }`. |
+| GET | `participants` | O, V | Filters: `name` (any part of it), `status`, `college`, `track`, `teamId`. |
+| GET | `participants/:uid` | O, V | Adds `profile` (email **masked for volunteers**) and `audit` (organizers only). |
+| POST | `registrations/import` | O | `{ csv }`. Columns: `name,email,college,year,city,skills,githubUsername,track,teamName` (skills split by `;` or `\|`). Returns `{ created, teamsCreated, errors: [{ row, message }], duplicatesFound }`. |
 | POST | `duplicates/detect` | O | Re-runs detection. |
-| GET | `duplicates?status=open` | O | `{ uidA, uidB, matchType: phone\|email\|fuzzy, score, status }` |
+| GET | `duplicates?status=open` | O | `{ uidA, uidB, matchType: email\|fuzzy, score, status }` |
 | POST | `duplicates/:id/merge` | O | `{ reason }` → `{ kept, merged }`. Keeps the earlier registration. |
 | POST | `duplicates/:id/dismiss` | O | `{ reason }` |
 
@@ -151,7 +146,7 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | GET | `replacements?status=` | O | `status`: searching, invited, waitlist, accepted, approved, failed. `currentCandidate` + `inviteExpiresAt` drive the countdown. |
 | POST | `replacements/:id/approve` | O | After the candidate accepts. |
 | GET | `waitlist` | O | Ordered by `position` (eligible people first, then registration time). |
-| POST | `waitlist` | O | `{ uids }` → `{ added, skipped: [{ uid, reason }] }`. Skips people in a team, merged records and existing entries. |
+| POST | `waitlist` | O | `{ uids }` → `{ added, skipped: [{ uid, reason }] }`. Skips people in a team, merged or rejected records and open entries. Someone whose offer ran out can be added again. |
 | POST | `waitlist/recompute` | O | |
 | POST | `waitlist/:uid/offer` | O | Sets `offerExpiresAt` (same window as replacement invites); unanswered offers expire by cron. |
 
@@ -167,62 +162,21 @@ Roles: **SA** super admin, **O** organizer, **V** volunteer, **M** mentor. SA ca
 | POST | `allotment/rebalance` | O | Also runs every 5 minutes by cron. |
 | POST | `participants/:uid/move` | O | `{ roomId, reason }` |
 
-**Digital ID (D13)**
+**Check-in (D14)**
+
+A volunteer finds the person by name (`participants?name=`) and checks them in.
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `enrollment/send` | O | `{ uids? }`. Without `uids`: every eligible participant not yet invited. |
-| POST | `participants/:uid/revoke` | O | `{ reason }` |
-| POST | `participants/:uid/reissue` | O | `{ reason }` — new link, old device stops working. |
-| GET | `roster?since=<version>` | V, O | See below. |
-
-Roster response:
-
-```jsonc
-{
-  "eventId": "…", "rosterVersion": 7, "organizerPubKey": "<base64url, 65 bytes>",
-  "participants": [{
-    "participantId": "p001", "name": "…", "college": "…", "teamId": "…", "teamName": "…",
-    "roomId": "…", "seat": "D101-1", "photoUrl": null,
-    "devicePubKey": "<base64url>" , "status": "invited|enrolled|revoked",
-    "backupCodeHash": "<hex>", "checkedInAt": null
-  }],
-  "revoked": ["p077"],   // revoked among the changed records
-  "removed": ["p181"]    // merged or withdrawn: delete from the device
-}
-```
-
-Save `rosterVersion` and pass it as `since` next time to get only changes.
-Check a typed backup code with `backupCodeHash(eventId, code)` from `@hackos/shared/crypto`.
-
-**Check-ins (D14)**
-
-The scanner writes each check-in **directly to Firestore** (works offline):
-`events/{eventId}/checkins/{uuid}` with exactly these fields:
-
-```
-participantId, deviceId, volunteerUid, ts (ISO), method (qr|manual|code),
-result (valid|duplicate|rejected), rejectReason?, overrideNote?, prevHash, entryHash,
-processed: false, flagged: false
-```
-
-`entryHash = computeEntryHash({ id: uuid, eventId, ...those fields without entryHash/processed/flagged })`
-and `prevHash` is the previous entry's `entryHash` on this device (`"GENESIS"` for the first).
-The server processes them automatically and sets `processed`, `chain` (ok|broken),
-`flagged` and `serverResult` (official|duplicate|rejected|broken). It never changes the
-device's own fields.
-
-| Method | Path | Who | Notes |
-|---|---|---|---|
-| GET | `checkins?filter=` | O | `all`, `valid`, `flagged`, `rejected`, `manual`, `broken`; newest first. |
-| POST | `checkins/:id/resolve` | O | `{ action: dismissed\|made_official, reason }` |
-| POST | `checkins/process` | O | Process now (normally automatic). |
+| GET | `checkins?filter=` | O, V | `all`, `active`, `undone`; newest first. |
+| POST | `checkins` | V, O | `{ participantId, note? }` → `201 { ok, name, room, seat }`. 409 when they are already checked in, withdrew or were rejected. |
+| POST | `checkins/:id/undo` | O | `{ reason }`. The entry stays in the list, marked as undone. |
 
 **Stats (D15)**
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `stats` | O | Same as the `events/{id}/stats/live` document (listen to that for live updates). |
+| GET | `stats` | O | The live counts. The dashboard asks for them every 10 seconds. |
 | POST | `stats/recompute` | O | Full recount. Also runs nightly at 03:00 IST. |
 
 **Schedule (D16)**
@@ -289,7 +243,7 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | POST | `tickets/:id/assign` | O; V (claim for self) | `{ assignedTo }` |
 | POST | `tickets/:id/resolve` | O; V (if claimed) | `{ resolution }` |
 | GET/PUT | `food/config` | GET O, V; PUT O | `{ meals: [{ id, name, startAt, endAt }], counters }` |
-| POST | `food/scan` | V, O | `{ token, mealId, counter }` → `{ ok, name, meal }`. 409 `ALREADY_CLAIMED` (with `details.claimedAt/counter`), 409 `MEAL_NOT_ACTIVE`, 400 `BAD_FOOD_PASS`. |
+| POST | `food/claim` | V, O | `{ participantId, mealId, counter }` → `{ ok, name, meal }`. 409 when the person isn't checked in, 409 `ALREADY_CLAIMED` (with `details.claimedAt/counter`), 409 `MEAL_NOT_ACTIVE`. |
 | GET | `food/stats` | O | Claims per meal. |
 
 **Judging (D22, D24)**
@@ -300,11 +254,12 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | GET | `judges` | O | With `teamIds`. |
 | PUT | `judges/:uid/assignments` | O | `{ teamIds }` |
 | POST | `judges/auto-assign` | O | `{ judgesPerTeam = 2 }` → `{ loads }` (balanced within one team). |
+| GET | `rounds` | O, J | `{ items: [{ id, name, hasRubric }] }`: the main round and the event's other rounds. |
 | GET | `scores?round=` | O (all), J (own) | |
 | PUT | `scores/:teamId` | J (assigned teams); O with `?judgeUid=` | `{ criteria, comment?, submit, reason?, round }` → `{ total, locked }`. `submit: true` locks. Changing a locked score needs `reason` (audited). |
-| GET | `leaderboard` | O, J | `{ teams: [{ rank, teamId, teamName, total, breakdown, judges }], outlierJudges, consistency }` |
-| POST | `leaderboard/recompute` | O | Also recomputed whenever a score locks. |
-| GET | `judging/consistency` | O | Per judge: `average`, `count`, `z`; outliers at \|z\| ≥ 1.5. |
+| GET | `leaderboard?round=` | O, J | `{ teams: [{ rank, teamId, teamName, total, breakdown, judges }], outlierJudges, consistency }` |
+| POST | `leaderboard/recompute?round=` | O | Also recomputed whenever a score locks. |
+| GET | `judging/consistency?round=` | O | Per judge: `average`, `count`, `z`; outliers at \|z\| ≥ 1.5. |
 | POST | `results/visibility` | O | `{ visible }` |
 | POST | `results/publish` | O | Makes the leaderboard visible and notifies everyone. |
 
@@ -347,36 +302,34 @@ Messages wait in the outbox until the server delivers them inside the student ap
 | GET | `exports/summary.pdf` | O | One-page event summary. |
 | GET | `analytics` | O | `funnel`, `statusCounts`, `attendanceBySlot`, `attendanceRate`, `noShowRate`, `messageDeliveryRate`, `averageJudgeSpread`, `ratings`. |
 
-### Cron jobs (server)
+### Jobs that run on a schedule
 
 | Every | Job |
 |---|---|
-| 10 s | live stats flush |
-| 1 min | team lock at deadline, replacement invite expiry, waitlist offer expiry, problem release, task reminders, announcement seen counts |
+| 1 min | team lock at its deadline, replacement invite and waitlist offer expiry, problem release, task and mentor reminders, announcement seen counts |
 | 5 min | room rebalance after each slot |
 | 10 min | overdue rewards, complaint escalation |
-| 03:00 IST | full stats recount |
+| 30 min | travel circles |
+| 1 h | removal of old sign-ins and links |
+| 3 h | progress update reminders |
+| 03:00 IST | full recount of the live numbers |
 
----
+Messages are delivered every 3 seconds.
 
-## For Manthan (Phase 2)
-
-Server functions to call from `/api/p/*` instead of re-implementing them:
+## Server functions to reuse
 
 | Need | Call |
 |---|---|
-| Enroll a device | `enrollWithToken(eventId, token, devicePubKey)` in `admin/digital-id/credentials.ts` |
-| Withdraw / accept / decline a replacement | `onWithdraw`, `accept`, `decline` in `admin/replacement/replacement.service.ts` |
-| Accept / decline a waitlist seat offer | `respondToOffer(eventId, uid, accepted)` in `admin/replacement/waitlist.ts` (offers with a `replacementId` go through `accept`/`decline` instead) |
+| Find or make an account, start a session | `findAccount`, `saveAccount`, `startSession` in `core/accounts.ts` |
+| Withdraw, accept or decline a replacement | `onWithdraw`, `accept`, `decline` in `admin/replacement/replacement.service.ts` |
+| Accept or decline a waitlist seat offer | `respondToOffer(eventId, uid, accepted)` in `admin/replacement/waitlist.ts` (offers with a `replacementId` go through `accept`/`decline` instead) |
 | Seat a late slot booking | `allotOne(eventId, uid)` in `admin/allotment/allotment.service.ts` |
 | Team join/leave inside a transaction | `addMemberTx`, `removeMemberTx` in `admin/teams/membership.ts` |
 | Eligibility for a new registration | `runEligibility(eventId, uid)` in `admin/eligibility/engine.ts` |
 | Duplicates after registration | `detectDuplicates(eventId)` in `admin/registrations/duplicates.ts` |
 | Queue a message | `enqueue({ channel, uid, template, vars, dedupeKey, eventId })` in `core/outbox.ts` |
-| Phone/email storage and lookup | `encrypt`, `decrypt`, `hashPhone`, `hashEmail` in `core/crypto.ts` |
-| Food pass QR | `issueFoodPass(eventId, uid)` in `core/foodpass.ts` (valid 15 min) |
-| Save an uploaded file (photos, decks, videos, evidence) | `saveUpload(req, eventId, folder)` in `core/uploads.ts`; `isLocalUploadUrl` in `@hackos/shared/local` |
-| Render a message for sending | `render(body, vars)` in `core/templates.ts` |
-| Rate-limit OTP and enroll routes | `strictLimiter` in `core/rateLimit.ts` (10 per 15 min per IP) |
+| Store and look up an email | `emailFields` in `core/accounts.ts`; `encrypt`, `decrypt`, `hashEmail` in `core/crypto.ts` |
+| Save an uploaded file | `saveUpload(req, eventId, folder)` in `core/uploads.ts`; `isLocalUploadUrl` in `@aura/shared/local` |
+| Limit how often a route can be tried | `strictLimiter` in `core/rateLimit.ts` (10 per 15 minutes) |
 
-All outbox templates and their default text: `DEFAULT_TEMPLATES` in `core/templates.ts`.
+All messages and their default text: `DEFAULT_TEMPLATES` in `core/templates.ts`.

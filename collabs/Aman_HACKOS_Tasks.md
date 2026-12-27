@@ -1,6 +1,6 @@
 # HACKOS Individual Work Plan — Aman
 
-> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+> **Old plan, kept as a record.** It describes the first, online version, when AURA was called HACKOS. Firebase, phone sign-in, digital IDs, QR scanning, WhatsApp, AI, cloud storage and hosting are all gone: AURA runs only on your own computer, with a local SQL database. For the app as it is today, read the [README](../README.md) and the [status page](../docs/STATUS.md).
 
 > This individual file is extracted from the HACKOS Build Plan. The source task text, wording, ownership, dependencies and "Done when" criteria are preserved. Shared technical context, the relevant phase exit checklist, Phase 3 work for everyone, and unresolved team decisions are included so this file can be used independently.
 

@@ -1,70 +1,85 @@
 # AURA
 
-Hackathon operations platform that runs entirely on your own computer: no accounts, no API keys, no `.env` files and no internet once it is installed. The original build plan is in [docs/HACKOS-build-plan.md](docs/HACKOS-build-plan.md).
+Hackathon operations platform that runs entirely on your own computer: no online accounts, no API keys, no `.env` files and no internet once it is installed. Students register, form teams, book arrival slots, submit projects and see results. Organizers, volunteers, mentors and judges run the event from a second app.
 
 ## Repo layout
 
 ```
-apps/admin          Admin Portal (Vite + React + TS), port 5173
-apps/participant    Participant Portal (Vite + React + TS), port 5174
-apps/server         Express + firebase-admin API, port 3000
-packages/shared     Types, zod schemas, enums, crypto (used by all three apps)
-packages/ui         Shared React components and design tokens
-firebase/           Firestore rules and indexes
-scripts/            Seed, simulation and local emulator scripts
-docs/               Build plan, API.md (routes), DATA.md (collections, frozen)
+apps/admin          Admin app for staff (Vite + React + TypeScript), port 5173
+apps/participant    Student app (Vite + React + TypeScript), port 5174
+apps/server         API server (Express) with the SQL database, port 3000
+packages/shared     Types, form rules and settings used by all three
+packages/ui         Shared React components
+scripts/            Demo data, load test and the `pnpm dev` starter
+e2e/                Browser tests (Playwright)
+docs/               STATUS.md (what works), API.md, PARTICIPANT-API.md, DATA.md (tables)
+collabs/            The original build plan and task lists, kept as a record
 ```
+
+The database is SQLite, which is built into Node.js, so there is nothing else to install. Its tables are in [apps/server/src/core/schema.sql](apps/server/src/core/schema.sql).
 
 ## First-time setup
 
-1. Install **Node.js 22+**, **pnpm** (`npm i -g pnpm`) and **Java 21** (the Firestore emulator needs it).
-2. Clone the repo and run `pnpm install`.
-3. Run `pnpm dev`. When it says `All emulators ready`, run `pnpm seed --pipeline` in a second terminal to load the demo data.
-
-Steps 1 and 2 need the internet, and so does the very first `pnpm dev`: it downloads the Firestore emulator (a database that runs on your computer) once. After that everything works with the network off.
-
-`pnpm dev` starts:
+1. Install **Node.js 22.13 or newer** and **pnpm**. `corepack enable` turns on the pnpm that comes with Node.js; `npm i -g pnpm` works too.
+2. Clone the repo and run `pnpm install`. This is the only step that needs the internet.
+3. Run `pnpm seed --pipeline` to load the demo data.
+4. Run `pnpm dev`.
 
 | What | Address |
 |---|---|
-| Admin Portal | http://localhost:5173 |
-| Participant Portal | http://localhost:5174 |
+| Admin app | http://localhost:5173 |
+| Student app | http://localhost:5174 |
 | API server | http://localhost:3000 |
-| Local login and database (Firebase emulators) | ports 9099 and 8080 |
 
 All of them accept connections from this computer only.
 
 ### Signing in
 
-- **Staff:** `organizer1@hackos.test` with the password `hackos-dev-123`. `pnpm seed` prints every staff account and the volunteer scanner PINs.
-- **Participants:** any 10-digit phone number. No SMS is sent; the next screen shows the code. A seeded number such as `9820000000` opens an existing participant.
+The demo accounts exist only in the demo data on your computer. Their password is `aura-dev-123`.
+
+| Who | How |
+|---|---|
+| Staff | `organizer1@aura.test`, `mentor1@aura.test`, `judge1@aura.test` or `superadmin@aura.test` with the password. `pnpm seed` prints the whole list. |
+| Volunteers | Event code `HACK26` and a 6-digit PIN, for example `100001` |
+| Demo student | `participant@aura.test` with the password |
+| A new student | Any email address. AURA sends no email, so the one-time sign-in link appears on the page. |
+
+An account without a password can be opened by anyone at this computer, because the link is shown on screen. That includes staff added on the Staff page. The super admin can have a password: `pnpm superadmin <email> <password>`.
 
 ### Where data is kept
 
-| Folder | What is in it |
-|---|---|
-| `firebase/emulator-data/` | Database and logins, saved when you stop `pnpm dev` with Ctrl+C |
-| `apps/server/data/` | Uploaded files, and `keys.json` with this computer's own signing and encryption keys (made on first start) |
+Everything is in `apps/server/data/`, which Git ignores:
 
-Git ignores both. To start again from nothing, stop `pnpm dev` and delete **both** folders: the keys can only read the database they were made with.
+| File | What is in it |
+|---|---|
+| `aura.db` | The SQL database |
+| `uploads/` | Photos, decks, videos and other uploaded files |
+| `keys.json` | This computer's own encryption keys, made on first start |
+
+To start again from nothing, stop `pnpm dev` and delete the whole folder. The keys can only read the database they were made with, so never delete just one of them.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Emulators + server + both apps |
-| `pnpm emulators` | Emulators only |
+| `pnpm dev` | Server and both apps |
+| `pnpm seed [--pipeline]` | Empty the database and load demo data (`--pipeline` also finds duplicates, checks eligibility and assigns rooms) |
+| `pnpm superadmin <email> [password]` | Make an account the super admin |
 | `pnpm test` | Unit tests |
-| `pnpm test:e2e` | Browser tests of the admin portal (needs `pnpm dev`, `pnpm seed --pipeline` and `pnpm simulate enroll` first; one-time `npx playwright install chromium`) |
-| `pnpm test:emu` | Integration tests against the emulators (starts them itself; stop `pnpm dev` first) |
-| `pnpm seed [--pipeline]` | Wipe the emulators and load demo data (`--pipeline` also runs duplicates, eligibility and allotment) |
-| `pnpm simulate enroll\|respond\|list` | Fake participant devices for testing the scanner |
-| `pnpm superadmin <email> [password]` | Make an account the super admin (`pnpm seed` already makes `superadmin@hackos.test`) |
-| `pnpm typecheck` | TypeScript check in every package |
-| `pnpm lint` / `pnpm format` | ESLint / Prettier |
+| `pnpm test:db` | Tests of the whole API, each with its own database in memory |
+| `pnpm test:e2e` | Browser tests of both apps (needs `pnpm seed --pipeline` and `pnpm dev` first; one-time `npx playwright install chromium`) |
+| `pnpm load [event code]` | 300 students using the running app at once (start `pnpm dev` first; the test students are deleted at the end) |
+| `pnpm typecheck` / `pnpm lint` / `pnpm format` | TypeScript, ESLint and Prettier |
+| `pnpm build` | Production build of both apps |
+
+GitHub runs the lint, type, unit, database and build checks on every push.
 
 ## Rules
 
 - Keep it offline: no API keys, no `.env` files, no calls to other computers. Addresses and settings are in `packages/shared/src/local.ts`.
-- Branches: `main` is always deployable, `dev` is for integration, features go on `feat/<owner>-<feature>` and merge through a reviewed PR.
-- Don't change `packages/shared/src/crypto` without asking Divyam and Samrat: the server, scanner and participant app must match.
+- Never commit `apps/server/data/`: it holds the database, uploads and keys.
+- A new column goes into `schema.sql` and `packages/shared/src/schemas.ts`. The database refuses columns it doesn't know.
+
+## License
+
+[Apache 2.0](LICENSE)

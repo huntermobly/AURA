@@ -1,6 +1,6 @@
 # Manthan implementation checklist
 
-> **Written for the first, online version.** AURA now runs only on your own computer: no accounts, API keys, `.env` files, WhatsApp, cloud storage, AI or hosting. Where this page mentions them, follow the [README](../README.md) instead.
+> **Old plan, kept as a record.** It describes the first, online version, when AURA was called HACKOS. Firebase, phone sign-in, digital IDs, QR scanning, WhatsApp, AI, cloud storage and hosting are all gone: AURA runs only on your own computer, with a local SQL database. For the app as it is today, read the [README](../../README.md) and the [status page](../STATUS.md).
 
 - [x] M1 participant middleware and `/api/p` foundation
 - [x] M2 QR login, encrypted Firestore auth state, batched keys, reconnect/backoff, status

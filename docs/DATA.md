@@ -1,70 +1,70 @@
-# HACKOS data structure
+# AURA data structure
 
-**Status: frozen at the end of Phase 1.** Changing a collection, a field's meaning or
-a document ID format now needs agreement from the whole team (plan decision 8).
-Adding an optional field is fine; note it in the PR.
+The database is **SQLite**, in one file on this computer: `apps/server/data/aura.db`.
+Only the server opens it. The apps go through the API.
 
-The source of truth for every document shape is
-[`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts) (zod). This page is
-the map: what lives where, who writes it, who can read it. Paths come from
-`COL`, `eventPath()` and `DOC` in [`packages/shared/src/paths.ts`](../packages/shared/src/paths.ts).
+- **Tables:** [`apps/server/src/core/schema.sql`](../apps/server/src/core/schema.sql). The server runs this file every time it starts, so every statement in it must be safe to repeat.
+- **Shapes of the rows:** [`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts) (zod).
+- **Queries:** `apps/server/src/core/db.ts`. `col(eventId, "teams")` gives the rows of one event; `db.collection("users")` a table that belongs to no event. All values are passed as parameters, never put into the SQL text.
 
-**Who writes:** almost everything is written by the server (Admin SDK, bypasses rules).
-Clients write directly only where marked **client**. Reads follow
-[`firebase/firestore.rules`](../firebase/firestore.rules).
+You can look at the data with any SQLite program:
 
-Roles: SA super admin, O organizer, V volunteer, M mentor, J judge, P participant.
+```bash
+sqlite3 -readonly apps/server/data/aura.db "SELECT id, name, status FROM participants LIMIT 5"
+```
 
-## Top level
+## Tables that belong to no event
 
-| Collection | Doc ID | Written by | Readable by | Notes |
-|---|---|---|---|---|
-| `users/{uid}` | Auth uid (imported participants: generated) | server | the user; O of the same event | Phone/email stored as AES-GCM `*Enc` + HMAC `*Hash`. Staff have `role`, `eventId`, `pinKey` (volunteers), `mentorTracks` (mentors). |
-| `uniqueKeys/{type_hash}` | `phone_<hash>` / `email_<hash>` | server | nobody | Created in the same transaction as the user: one account per phone/email. |
-| `outbox/{id}` | `${dedupeKey}_${uid}` | server | O, SA | `eventId`, `channel` (always `app`), `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`, `text` once sent. Deterministic IDs make retries safe. |
-| `templates/{id}` | template name | server (defaults), O via API | O, SA | `{{var}}` placeholders; defaults in `core/templates.ts`. |
-| `certificates/{certId}` | 12-char code | server | nobody (public API instead) | Verified at `/api/public/certificates/:id`. |
+| Table | ID | Notes |
+|---|---|---|
+| `events` | generated | `code` (volunteer sign-in), dates, team limits, `deadlines`, `rounds`, `meals`, `content` (what the student app's Event page shows). |
+| `users` | generated | Staff and students. Emails are encrypted (`emailEnc`), with a keyed hash (`emailHash`) to look them up. `passwordHash` is salted scrypt, and empty for people who use a link. `pinKey` is for volunteers, `mentorTracks` for mentors. |
+| `uniqueKeys` | `email_<hash>` | One account per email. Written in the same transaction as the user. |
+| `sessions` | SHA-256 of the token | Signed-in browsers, 30 days. The token itself is never stored. |
+| `loginLinks` | SHA-256 of the token | One-time sign-in links, 15 minutes. Deleted when opened. |
+| `outbox` | `<dedupeKey>_<uid>` | Messages: `to.uid`, `template`, `vars`, `priority` (0 = emergency), `status`, and `text` once sent. The fixed ID means nobody gets the same message twice. |
+| `templates` | template name | Message texts with `{{var}}` placeholders. Defaults: `core/templates.ts`. |
+| `certificates` | 12-character code | Checked at `/api/public/certificates/:id`. |
 
-## Per event: `events/{eventId}/…`
+## Tables that belong to an event
 
-| Path | Doc ID | Written by | Readable by | Notes |
-|---|---|---|---|---|
-| *(event doc)* | auto | server | everyone in the event | `code` (scanner login), dates, team limits, `deadlines`, `rosterVersion`, `teamsLockedAt`, `submissionsLocked`, `meals`, `leaderboardVisible`. |
-| `participants/{uid}` | user uid | server | O; the participant | `name`/`college` copied for filtering; `status` (plan 4.3); `eligibility{result,reason,override}`; `teamId`, `slotId`, `roomId`, `seat`; `enrollment{status,devicePubKey}`; `backupCode` (hash); `rosterVersion`; `checkedInAt`/`checkinId`; `mergedInto`; `withdrawnAt`. |
-| `teams/{teamId}` | auto | server | O, M; assigned J; members | `memberUids`, `leaderUid`, `status` forming/locked. |
-| `teamChangeRequests/{id}` | auto | server | O; the requester | join/leave/replace. |
-| `duplicates/{a_b}` | sorted uid pair | server | O | Re-detection never recreates a dismissed pair. |
-| `waitlist/{uid}` | user uid | server | O; the person | `position`, `status`, `offerExpiresAt`, `replacementId` (set when the replacement chain made the offer). |
-| `replacements/{id}` | auto | server | O | `candidates`, `currentCandidate`, `inviteExpiresAt`, `passed`, `acceptedUid`. |
-| `slots/{slotId}`, `rooms/{roomId}` | auto | server | everyone in the event | `booked`/`occupied` counters. |
-| `enrollTokens/{sha256}` | hash of the token | server | nobody | Single use, 48 h. |
-| `volunteerPins/{hmac}` | keyed hash of the PIN | server | nobody | Scanner login. |
-| `checkins/{uuid}` | device UUID | **client** (V create-only), server | O; V own | Device fields are hash-chained and never changed; the server adds `processed`, `chain`, `flagged`, `serverResult`, `resolution`. |
-| `stats/live` | fixed | server | O | Dashboard counters. |
-| `schedule/{id}` | auto | server | everyone in the event | `audience{type,ids}`. |
-| `problems/{id}` | auto | server | staff; participants once `released` | |
-| `announcements/{id}` | auto | server | everyone in the event | `recipients`, `seenCount`. |
-| `announcements/{id}/seen/{uid}` | user uid | **client** (P create-only) | O; the person | `{ seenAt: serverTimestamp }` only. |
-| `mentorSlots/{mentorUid_startMs}` | deterministic | server | O; the mentor | `teamId`, `status`, `notes`. |
-| `progress/{id}` | auto | server (Phase 2) | O, M | |
-| `tickets/{id}` | auto | server | O, V | |
-| `tasks/{id}` | auto | server | O; V own | `remindedAt` makes the reminder once-only. |
-| `food/{uid_mealId}` | deterministic | server | O | Created, never overwritten: one claim per meal. |
-| `travelPlans/{uid}`, `circles/{id}` | — | server (Phase 2) | O (+ participant rules in M19) | |
-| `rubric/{round}` | `current` or round ID | server | O, J | Weights total 100; frozen once a score is locked. |
-| `judgeAssignments/{judgeUid}` | judge uid | server | O; the judge | `teamIds`. |
-| `submissions/{teamId}` (+ `versions/{n}`) | team ID | server | O; assigned J | `pptUrl`, `videoUrl` (uploaded files), `repo` (plain text). |
-| `scores/{judgeUid_teamId}` | deterministic | server | O; the judge | `round`, `criteria`, `total` (0–100), `locked`. |
-| `leaderboard/current` | fixed | server | O, J; participants when visible | `teams[]`, `outlierJudges[]`, `consistency[]`. |
-| `rewards/{id}` | auto | server | O | `status` pipeline, `history[]`, `overdue`, `proofUrl` (uploaded file). |
-| `complaints/{id}` | auto | server | O | `deadline`, `history[]`, `escalatedAt`. |
-| `ratings/{uid}` | user uid | server | O | One per participant. |
-| `connections/{id}` | auto | server (Phase 2) | O | |
-| `audit/{id}` | auto | server, create-only | O | Every admin change: `actor`, `action`, `target`, `before`, `after`, `reason`. |
+Their key is `(event_id, id)`. Deleting an event deletes all its rows.
 
-## Conventions
+| Table | ID | Notes |
+|---|---|---|
+| `participants` | user ID | `status`, `eligibility{result,reason,override}`, `teamId`, `slotId`, `roomId`, `seat`, `checkedInAt`, `mergedInto`, `withdrawnAt`. `name` and `college` are copied here for filtering. |
+| `teams` | generated | `memberUids`, `leaderUid`, `inviteCode`, `status` forming/locked. |
+| `teamChangeRequests` | generated | Join, leave and replace requests. `invitedBy` marks an invitation from a team leader. |
+| `duplicates` | both user IDs, sorted | Searching again never brings back a dismissed pair. |
+| `waitlist` | user ID | `position`, `status`, `offerExpiresAt`; `replacementId` when a replacement made the offer. |
+| `replacements` | generated | `candidates`, `currentCandidate`, `inviteExpiresAt`, `passed`, `acceptedUid`. |
+| `slots`, `rooms` | generated | `booked` and `occupied` are changed in the same transaction as the person. |
+| `checkins` | generated | Who checked in, by which volunteer, and `undoneAt`/`undoReason`. |
+| `volunteerPins` | keyed hash of the PIN | Volunteer sign-in. |
+| `stats` | `live` | The dashboard's numbers. |
+| `schedule` | generated | `audience{type,ids}`. |
+| `problems` | generated | Students see one when it is `released`. |
+| `announcements`, `announcementSeen` | generated; announcement + user ID | `recipients`, `seenCount`. |
+| `mentorSlots` | mentor + start time | `teamId`, `status`, `topic`, `notes`. |
+| `progress`, `tickets`, `tasks` | generated | Team updates, help requests and volunteer tasks. `remindedAt` makes a task reminder happen once. |
+| `food` | user ID + meal | Created, never overwritten: one claim per meal. |
+| `travelPlans` | user ID | `leftCircle`: the person left their circle, so matching skips them. |
+| `circles`, `circleMessages` | city + mode + number; generated | Travel groups and their chat. |
+| `connections` | both user IDs | `status` pending/accepted/declined. |
+| `submissions`, `submissionVersions` | team ID; team ID + version | The latest version, and every version. |
+| `rubric` | `current` or a round ID | Weights total 100. Frozen once a score in that round is locked. |
+| `judgeAssignments` | judge's user ID | `teamIds`. |
+| `scores` | judge + team (+ round) | `criteria`, `total` (0–100), `locked`. |
+| `leaderboard` | `current` or a round ID | `teams[]`, `outlierJudges[]`, `consistency[]`. |
+| `rewards` | generated | `status`, `history[]`, `overdue`, `proofUrl`. |
+| `complaints` | generated | `deadline`, `history[]`, `escalatedAt`. |
+| `ratings` | user ID | One per person, after the event. |
+| `audit` | generated | Every staff change: `actor`, `action`, `target`, `before`, `after`, `reason`. Rows are only added. |
 
-- **Dates:** Firestore Timestamps in documents; ISO strings over the API.
-- **Deterministic IDs** wherever a duplicate would be a bug: outbox, food claims, scores, mentor slots, duplicate pairs.
-- **Roster changes:** anything a scanner shows bumps `events/{id}.rosterVersion` and stamps the changed participants (`admin/digital-id/roster.ts`).
-- **Crypto:** see `packages/shared/src/crypto` and Samrat's guide. Don't change it without Divyam and Samrat.
+## Rules
+
+- **Dates** are milliseconds in the database, `Timestamp` in the server code and ISO strings in the API.
+- **Lists and nested values** are JSON columns. A list of people inside a row (`memberUids`) is changed only together with the person's own row, in one transaction.
+- **Transactions** read first and write after, and run one at a time.
+- **A new column** goes into `schema.sql` and `schemas.ts`. A database made earlier doesn't get it: run `pnpm seed` on a new `apps/server/data/` folder, or add it with `ALTER TABLE`.
+- **Fixed IDs** wherever a second row would be a mistake: messages, meals, scores, mentor slots, duplicate pairs.
