@@ -1,4 +1,4 @@
-# HACKOS (Brogrammers)
+# AURA
 
 Hackathon operations platform. The full build plan is in [docs/HACKOS-build-plan.md](docs/HACKOS-build-plan.md).
 
