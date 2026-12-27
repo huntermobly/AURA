@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "dev": "concurrently -k -n emu,server,admin,app -c yellow,green,cyan,magenta \"pnpm emulators\" \"pnpm --filter @hackos/server dev\" \"pnpm --filter @hackos/admin dev\" \"pnpm --filter @hackos/participant dev\"",
+    "dev": "node scripts/dev.mjs",
     "dev:dashboards": "concurrently -k -n admin,user -c cyan,magenta \"pnpm --filter @hackos/admin dev\" \"pnpm --filter @hackos/participant dev\"",
     "emulators": "node scripts/firebase-local.mjs emulators:start --only auth,firestore --import=./firebase/emulator-data --export-on-exit",
     "build": "pnpm -r build",
